@@ -1,11 +1,17 @@
+from typing import Any
+
 from fastapi import APIRouter, HTTPException, Query
 
 from app.schemas.reservation import ReservationCreate, ReservationRead
 
+
 router = APIRouter(prefix="/reservations", tags=["reservations"])
 
-FAKE_DB: dict[int, dict] = {}
-_next_id = 1
+FAKE_DB: dict[int, dict[str, Any]] = {}
+
+
+def _next_id() -> int:
+    return max(FAKE_DB, default=0) + 1
 
 
 @router.get("", response_model=list[ReservationRead])
@@ -16,27 +22,30 @@ def list_reservations(
     reservations = list(FAKE_DB.values())
 
     if item_id is not None:
-        reservations = [reservation for reservation in reservations if reservation["item_id"] == item_id]
+        reservations = [
+            reservation
+            for reservation in reservations
+            if reservation["item_id"] == item_id
+        ]
 
     return reservations[:limit]
 
 
 @router.post("", response_model=ReservationRead, status_code=201)
 def create_reservation(payload: ReservationCreate):
-    global _next_id
+    reservation_id = _next_id()
 
     reservation = {
-        "id": _next_id,
+        "id": reservation_id,
         "item_id": payload.item_id,
         "date_debut": payload.date_debut,
         "date_fin": payload.date_fin,
         "statut": "active",
     }
 
-    FAKE_DB[_next_id] = reservation
-    _next_id += 1
-
+    FAKE_DB[reservation_id] = reservation
     return reservation
+
 
 @router.get("/{reservation_id}", response_model=ReservationRead)
 def get_reservation(reservation_id: int):
@@ -69,5 +78,3 @@ def cancel_reservation(reservation_id: int):
 
     reservation["statut"] = "annulee"
     return reservation
-
-

@@ -3,11 +3,18 @@ from fastapi import APIRouter, HTTPException, Path, Query, Response
 
 from app.schemas.item import ItemCreate, ItemRead, ItemUpdate
 
+from typing import Any
+
 router = APIRouter(prefix="/items", tags=["items"])
 
-FAKE_DB: dict[int, dict] = {}
-global _next_id
-_next_id = 1
+
+
+FAKE_DB: dict[int, dict[str, Any]] = {}
+
+
+def _next_id() -> int:
+    return max(FAKE_DB, default=0) + 1
+
 @router.get("", response_model=list[ItemRead])
 
 def list_items(
@@ -58,20 +65,19 @@ def get_item(item_id: int = Path(ge=1)):
 
 @router.post("", response_model=ItemRead, status_code=201)
 def create_item(payload: ItemCreate):
-    global _next_id
+    item_id = _next_id()
 
     item = {
-        "id": _next_id,
+        "id": item_id,
         **payload.model_dump(),
     }
 
-    FAKE_DB[_next_id] = item
-    _next_id += 1
+    FAKE_DB[item_id] = item
 
     return item
 
 
-@router.put("{item_id}", response_model=ItemRead)
+@router.put("/{item_id}", response_model=ItemRead)
 def update_item(item_id: int = Path(ge=1), payload: ItemCreate = None):
     if item_id not in FAKE_DB:
         raise HTTPException(
@@ -87,7 +93,7 @@ def update_item(item_id: int = Path(ge=1), payload: ItemCreate = None):
     return FAKE_DB[item_id]
 
 
-@router.patch("{item_id}", response_model=ItemRead)
+@router.patch("/{item_id}", response_model=ItemRead)
 def patch_item(item_id: int = Path(ge=1), payload: ItemUpdate = None):
     item = FAKE_DB.get(item_id)
 
@@ -104,7 +110,7 @@ def patch_item(item_id: int = Path(ge=1), payload: ItemUpdate = None):
 
 
 @router.delete(
-    "{item_id}",
+    "/{item_id}",
     status_code=204,
     response_class=Response,
 )
