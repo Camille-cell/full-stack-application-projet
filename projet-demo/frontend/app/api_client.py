@@ -66,5 +66,21 @@ class ApiClient:
             json={"item_id": item_id, "date_debut": date_debut.isoformat(), "date_fin": date_fin.isoformat()},
         )
 
+    def create_item(
+        self,
+        *,
+        titre: str,
+        description: str | None,
+        tarif_jour: float,
+        disponible: bool,
+    ) -> dict[str, Any]:
+        """Crée un objet via l'API backend."""
+        payload = {
+            "titre": titre,
+            "description": description,
+            "tarif_jour": tarif_jour,
+            "disponible": disponible,
+        }
 
+        return self._send("POST", "/items", json=payload)
 api_client = ApiClient(base_url=os.environ["API_BASE_URL"])
