@@ -1,5 +1,3 @@
-{# extrait de app/templates/items/detail.html #}
-
 {% extends "base.html" %}
 
 {% block title %}{{ item.titre }} — GearShare{% endblock %}
@@ -7,20 +5,13 @@
 {% block content %}
 <h1>{{ item.titre }}</h1>
 
-<p>{{ item.description }}</p>
-
-<p><strong>Tarif :</strong> {{ item.tarif_jour }} € / jour</p>
+<p>{{ item.description or "Aucune description." }}</p>
+<p>Tarif : {{ item.tarif_jour }} €/jour</p>
 
 <p>
-  <strong>Statut :</strong>
+  Statut :
   {{ "Disponible" if item.disponible else "Indisponible" }}
 </p>
-
-<p><a href="/items">← Retour à la liste</a></p>
-
-{% if erreur %}
-  <p class="alerte alerte-erreur">{{ erreur }}</p>
-{% endif %}
 
 {% if request.query_params.get("reservation") == "ok" %}
   <p class="alerte alerte-succes">
@@ -28,27 +19,100 @@
   </p>
 {% endif %}
 
+{% if erreurs %}
+  <div class="alerte alerte-erreur" role="alert">
+    <p>Une erreur est survenue :</p>
+    <ul>
+      {% for erreur in erreurs %}
+        <li>{{ erreur }}</li>
+      {% endfor %}
+    </ul>
+  </div>
+{% endif %}
+
+<hr>
+
+<h2>Réservations</h2>
+
+{% if reservations %}
+  <table>
+    <thead>
+      <tr>
+        <th>Début</th>
+        <th>Fin</th>
+        <th>Statut</th>
+        <th>Action</th>
+      </tr>
+    </thead>
+
+    <tbody>
+      {% for reservation in reservations %}
+        <tr>
+          <td>{{ reservation.date_debut }}</td>
+          <td>{{ reservation.date_fin }}</td>
+          <td>{{ reservation.statut }}</td>
+          <td>
+            {% if reservation.statut == "active" %}
+              <form
+                method="post"
+                action="/reservations/{{ reservation.id }}"
+              >
+                <input
+                  type="hidden"
+                  name="statut"
+                  value="annulee"
+                >
+                <input
+                  type="hidden"
+                  name="item_id"
+                  value="{{ item.id }}"
+                >
+                <button type="submit">Annuler</button>
+              </form>
+            {% endif %}
+          </td>
+        </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+{% else %}
+  <p>Aucune réservation pour cet objet.</p>
+{% endif %}
+{% if request.query_params.get("annulation") == "deja_annulee" %}
+  <p class="alerte alerte-erreur" role="alert">
+    Cette réservation est déjà annulée.
+  </p>
+{% endif %}
+<hr>
+
 {% if item.disponible %}
   <h2>Réserver cet objet</h2>
 
-  <form method="post" action="/items/{{ item.id }}/reservations">
-    <label for="date_debut">Du</label>
-    <input
-      type="date"
-      id="date_debut"
-      name="date_debut"
-      value="{{ saisie.date_debut if saisie else '' }}"
-      required
-    >
+  <form
+    method="post"
+    action="/items/{{ item.id }}/reservations"
+  >
+    <div>
+      <label for="date_debut">Du</label>
+      <input
+        type="date"
+        id="date_debut"
+        name="date_debut"
+        value="{{ saisie.date_debut if saisie else '' }}"
+        required
+      >
+    </div>
 
-    <label for="date_fin">Au</label>
-    <input
-      type="date"
-      id="date_fin"
-      name="date_fin"
-      value="{{ saisie.date_fin if saisie else '' }}"
-      required
-    >
+    <div>
+      <label for="date_fin">Au</label>
+      <input
+        type="date"
+        id="date_fin"
+        name="date_fin"
+        value="{{ saisie.date_fin if saisie else '' }}"
+        required
+      >
+    </div>
 
     <button type="submit">Réserver</button>
   </form>
@@ -56,5 +120,6 @@
   <p>Cet objet n'est pas disponible à la réservation.</p>
 {% endif %}
 
-{% endblock %}
+<p><a href="/items">Retour à la liste des objets</a></p>
 
+{% endblock %}

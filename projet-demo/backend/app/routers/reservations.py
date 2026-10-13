@@ -1,6 +1,6 @@
 from typing import Any
 
-from fastapi import APIRouter, HTTPException, Query
+from fastapi import APIRouter, HTTPException, Query, Body
 
 from app.schemas.reservation import ReservationCreate, ReservationRead
 
@@ -59,9 +59,8 @@ def get_reservation(reservation_id: int):
 
     return reservation
 
-
-@router.post("/{reservation_id}/annuler", response_model=ReservationRead)
-def cancel_reservation(reservation_id: int):
+def _annuler_reservation(reservation_id: int):
+    """Logique commune d'annulation, utilisée par les deux routes."""
     reservation = FAKE_DB.get(reservation_id)
 
     if reservation is None:
@@ -78,3 +77,24 @@ def cancel_reservation(reservation_id: int):
 
     reservation["statut"] = "annulee"
     return reservation
+
+
+# Ancienne route : conservée pour les tests existants.
+@router.post("/{reservation_id}/annuler", response_model=ReservationRead)
+def cancel_reservation_legacy(reservation_id: int):
+    return _annuler_reservation(reservation_id)
+
+
+# Nouvelle route : utilisée par le frontend.
+@router.patch("/{reservation_id}", response_model=ReservationRead)
+def cancel_reservation(
+    reservation_id: int,
+    statut: str = Body(..., embed=True),
+):
+    if statut != "annulee":
+        raise HTTPException(
+            status_code=422,
+            detail="Le statut doit être 'annulee'",
+        )
+
+    return _annuler_reservation(reservation_id)
