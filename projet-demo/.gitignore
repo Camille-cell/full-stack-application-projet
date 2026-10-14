@@ -1,3 +1,23 @@
+# Variables d'environnement et secrets
+.env
+.env.*
+!.env.example
+
+# Python
 __pycache__/
 *.py[cod]
-.DS_Store
+
+# Tests
+.pytest_cache/
+.coverage
+.coverage.*
+htmlcov/
+
+# Environnements virtuels
+.venv/
+venv/
+env/
+
+# Fichiers temporaires
+*.log
+EOF
