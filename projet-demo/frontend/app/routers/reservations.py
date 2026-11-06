@@ -32,13 +32,20 @@ def create_reservation_page(
         )
 
     except ApiError as exc:
-        # Seule l'erreur de validation 422 est traitée ici.
-        if exc.status_code != 422:
+        #  l'erreur de validation 422 et 409 sont traitées ici.
+        if exc.status_code not in (422, 409):
             raise
 
         item = api_client.get_item(item_id)
         reservations = api_client.list_reservations(item_id=item_id)
 
+        if exc.status_code==409:
+            erreurs=[exc.messages()]
+            status_code=409
+        else :
+            erreurs=exc.messages()
+            status_code=422
+            
         return templates.TemplateResponse(
             request,
             "items/detail.html",
@@ -48,7 +55,7 @@ def create_reservation_page(
                 "erreurs": exc.messages(),
                 "saisie": saisie,
             },
-            status_code=422,
+            status_code=status_code,
         )
 
     # Succès : redirection après le POST.

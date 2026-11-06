@@ -1,124 +1,90 @@
 # app/routers/items.py
-from fastapi import APIRouter, HTTPException, Path, Query, Response
 
+from typing import Annotated
+
+from fastapi import APIRouter, Depends, Path, Query, Response, status
+from sqlalchemy.orm import Session
+
+from app.db.session import get_db
+from app.models.item import Item
 from app.schemas.item import ItemCreate, ItemRead, ItemUpdate
+from app.services.item import ItemService
 
-from typing import Any
 
 router = APIRouter(prefix="/items", tags=["items"])
 
+DbSession = Annotated[Session, Depends(get_db)]
 
-
-FAKE_DB: dict[int, dict[str, Any]] = {}
-
-
-def _next_id() -> int:
-    return max(FAKE_DB, default=0) + 1
 
 @router.get("", response_model=list[ItemRead])
-
 def list_items(
+    db: DbSession,
     skip: int = Query(default=0, ge=0),
     limit: int = Query(default=20, ge=1, le=100),
     q: str | None = None,
     disponible: bool | None = None,
 ):
-    items = list(FAKE_DB.values())
+    service = ItemService(db)
 
-    # Filtre sur le titre et la description
-    if q is not None:
-        q_lower = q.lower()
-        items = [
-            item
-            for item in items
-            if q_lower in item["titre"].lower()
-            or (
-                item["description"] is not None
-                and q_lower in item["description"].lower()
-            )
-        ]
-
-    # Filtre sur la disponibilité
-    if disponible is not None:
-        items = [
-            item
-            for item in items
-            if item["disponible"] == disponible
-        ]
-
-    # Pagination
-    return items[skip : skip + limit]
+    return service.list(
+        skip=skip,
+        limit=limit,
+        search=q,
+        disponible=disponible,
+    )
 
 
 @router.get("/{item_id}", response_model=ItemRead)
-def get_item(item_id: int = Path(ge=1)):
-    item = FAKE_DB.get(item_id)
-
-    if item is None:
-        raise HTTPException(
-            status_code=404,
-            detail=f"Item {item_id} introuvable",
-        )
-
-    return item
+def get_item(
+    item_id: int = Path(ge=1),
+    db: DbSession = None,
+):
+    return ItemService(db).get(item_id)
 
 
-@router.post("", response_model=ItemRead, status_code=201)
-def create_item(payload: ItemCreate):
-    item_id = _next_id()
+@router.post(
+    "",
+    response_model=ItemRead,
+    status_code=status.HTTP_201_CREATED,
+)
+def create_item(payload: ItemCreate, db: DbSession):
+    # Temporaire pour l'exercice : utiliser un utilisateur existant.
+    # L'ownership sera traité ultérieurement.
+    item = Item( **payload.model_dump())
 
-    item = {
-        "id": item_id,
-        **payload.model_dump(),
-    }
-
-    FAKE_DB[item_id] = item
-
-    return item
+    return ItemService(db).create(item)
 
 
 @router.put("/{item_id}", response_model=ItemRead)
-def update_item(item_id: int = Path(ge=1), payload: ItemCreate = None):
-    if item_id not in FAKE_DB:
-        raise HTTPException(
-            status_code=404,
-            detail=f"Item {item_id} introuvable",
-        )
+def update_item(
+    item_id: int,
+    payload: ItemCreate,
+    db: DbSession,
+):
+    service = ItemService(db)
 
-    FAKE_DB[item_id] = {
-        "id": item_id,
-        **payload.model_dump(),
-    }
-
-    return FAKE_DB[item_id]
+    # PUT remplace les champs modifiables de l'objet.
+    return service.update(item_id, payload.model_dump())
 
 
 @router.patch("/{item_id}", response_model=ItemRead)
-def patch_item(item_id: int = Path(ge=1), payload: ItemUpdate = None):
-    item = FAKE_DB.get(item_id)
+def patch_item(
+    item_id: int,
+    payload: ItemUpdate,
+    db: DbSession,
+):
+    service = ItemService(db)
 
-    if item is None:
-        raise HTTPException(
-            status_code=404,
-            detail=f"Item {item_id} introuvable",
-        )
-
-    data = payload.model_dump(exclude_unset=True)
-    item.update(data)
-
-    return item
+    return service.update(
+        item_id,
+        payload.model_dump(exclude_unset=True),
+    )
 
 
 @router.delete(
     "/{item_id}",
-    status_code=204,
-    response_class=Response,
+    status_code=status.HTTP_204_NO_CONTENT,
 )
-def delete_item(item_id: int = Path(ge=1)):
-    if item_id not in FAKE_DB:
-        raise HTTPException(
-            status_code=404,
-            detail=f"Item {item_id} introuvable",
-        )
-
-    del FAKE_DB[item_id]
+def delete_item(item_id: int, db: DbSession):
+    ItemService(db).delete(item_id)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)

@@ -1,100 +1,82 @@
-from typing import Any
 
-from fastapi import APIRouter, HTTPException, Query, Body
+from fastapi import APIRouter, Depends, HTTPException, Query
+from sqlalchemy.orm import Session
 
-from app.schemas.reservation import ReservationCreate, ReservationRead
-
+from app.db.session import get_db
+from app.schemas.reservation import (
+    ReservationCreate,
+    ReservationRead,
+    ReservationUpdate,
+)
+from app.services.reservation import ReservationService
+from app.core.exceptions import (
+    RessourceIntrouvable,
+    ConflitReservation,
+)
 
 router = APIRouter(prefix="/reservations", tags=["reservations"])
 
-FAKE_DB: dict[int, dict[str, Any]] = {}
+
+def get_service_error(exc):
+    if isinstance(exc, RessourceIntrouvable):
+        raise HTTPException(status_code=404, detail=exc.message)
+
+    if isinstance(exc, ConflitReservation):
+        raise HTTPException(status_code=409, detail=exc.message)
+
+    raise exc
 
 
-def _next_id() -> int:
-    return max(FAKE_DB, default=0) + 1
+@router.post("", response_model=ReservationRead, status_code=201)
+def create_reservation(
+    payload: ReservationCreate,
+    db: Session = Depends(get_db),
+):
+    service = ReservationService(db)
+
+    try:
+        return service.create(
+            item_id=payload.item_id,
+            borrower_id=payload.borrower_id,
+            date_debut=payload.date_debut,
+            date_fin=payload.date_fin,
+        )
+    except (RessourceIntrouvable, ConflitReservation) as exc:
+        get_service_error(exc)
 
 
 @router.get("", response_model=list[ReservationRead])
 def list_reservations(
     item_id: int | None = Query(default=None, ge=1),
+    skip: int = Query(default=0, ge=0),
     limit: int = Query(default=20, ge=1, le=100),
+    db: Session = Depends(get_db),
 ):
-    reservations = list(FAKE_DB.values())
-
-    if item_id is not None:
-        reservations = [
-            reservation
-            for reservation in reservations
-            if reservation["item_id"] == item_id
-        ]
-
-    return reservations[:limit]
-
-
-@router.post("", response_model=ReservationRead, status_code=201)
-def create_reservation(payload: ReservationCreate):
-    reservation_id = _next_id()
-
-    reservation = {
-        "id": reservation_id,
-        "item_id": payload.item_id,
-        "date_debut": payload.date_debut,
-        "date_fin": payload.date_fin,
-        "statut": "active",
-    }
-
-    FAKE_DB[reservation_id] = reservation
-    return reservation
+    return ReservationService(db).list(
+        item_id=item_id,
+        skip=skip,
+        limit=limit,
+    )
 
 
 @router.get("/{reservation_id}", response_model=ReservationRead)
-def get_reservation(reservation_id: int):
-    reservation = FAKE_DB.get(reservation_id)
-
-    if reservation is None:
-        raise HTTPException(
-            status_code=404,
-            detail=f"Reservation {reservation_id} introuvable",
-        )
-
-    return reservation
-
-def _annuler_reservation(reservation_id: int):
-    """Logique commune d'annulation, utilisée par les deux routes."""
-    reservation = FAKE_DB.get(reservation_id)
-
-    if reservation is None:
-        raise HTTPException(
-            status_code=404,
-            detail=f"Reservation {reservation_id} introuvable",
-        )
-
-    if reservation["statut"] == "annulee":
-        raise HTTPException(
-            status_code=409,
-            detail=f"Reservation {reservation_id} déjà annulée",
-        )
-
-    reservation["statut"] = "annulee"
-    return reservation
+def get_reservation(
+    reservation_id: int,
+    db: Session = Depends(get_db),
+):
+    try:
+        return ReservationService(db).get(reservation_id)
+    except RessourceIntrouvable as exc:
+        get_service_error(exc)
 
 
-# Ancienne route : conservée pour les tests existants.
-@router.post("/{reservation_id}/annuler", response_model=ReservationRead)
-def cancel_reservation_legacy(reservation_id: int):
-    return _annuler_reservation(reservation_id)
-
-
-# Nouvelle route : utilisée par le frontend.
 @router.patch("/{reservation_id}", response_model=ReservationRead)
 def cancel_reservation(
     reservation_id: int,
-    statut: str = Body(..., embed=True),
+    payload: ReservationUpdate,
+    db: Session = Depends(get_db),
 ):
-    if statut != "annulee":
-        raise HTTPException(
-            status_code=422,
-            detail="Le statut doit être 'annulee'",
-        )
-
-    return _annuler_reservation(reservation_id)
+    try:
+        return ReservationService(db).cancel(reservation_id)
+    except (RessourceIntrouvable, ConflitReservation) as exc:
+        get_service_error(exc)

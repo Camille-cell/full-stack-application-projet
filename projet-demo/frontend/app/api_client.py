@@ -69,6 +69,7 @@ class ApiClient:
     def create_item(
         self,
         *,
+        owner_id:int, # TODO scéance 5 : utilisateur connecté
         titre: str,
         description: str | None,
         tarif_jour: float,
@@ -76,6 +77,7 @@ class ApiClient:
     ) -> dict[str, Any]:
         """Crée un objet via l'API backend."""
         payload = {
+            "owner_id" : owner_id,
             "titre": titre,
             "description": description,
             "tarif_jour": tarif_jour,

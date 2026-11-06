@@ -56,6 +56,7 @@ def create_item_page(
 
     try:
         item = api_client.create_item(
+            owner_id=1,# TODO séance 5 : utilisateur connecté
             titre=titre,
             description=description_api,
             tarif_jour=tarif_jour,

@@ -41,7 +41,7 @@ op.alter_column(
 L'opération inverse est être prévue dans `downgrade()` pour restaurer le nom `tarif_jour`.
 
 
-## 5. Vérification et conclusion
+## 5. Vérification 
 
 J'ai effectué un downgrade -1 :
 ```bash
@@ -78,5 +78,32 @@ docker compose exec db psql -U postgres -d postgres -c "SELECT id, titre, tarif_
   5 | Vélo de test  |      15.00
   6 | Perceuse test |      20.00
 ```
+# 6. Gestionnaire d'exeption
 
+Pour éviter de répéter un try/except dans chaque route, on centralise la conversion des erreurs métiers en réponses HTTP dans app.main.py
+
+# 7.Détection et correction du N+1 sur les items
+
+La représentation d'un item inclut désormais son propriétaire
+via un schéma de lecture limité à `id` et `display_name`.
+
+- Avant correction : 22 requêtes SELECT pour GET /items?limit=50.
+- Après correction : 2 requêtes SELECT pour GET /items?limit=50.
+
+Cause : l'accès à `item.owner` pendant la sérialisation Pydantic
+déclenchait le chargement paresseux de la relation SQLAlchemy.
+
+Correction : ajout de `selectinload(Item.owner)` dans
+`ItemRepository.list()`.
+
+# 8. Modification du frontend
+
+Le backend exige désormais un champ owner_id lors de la création d'un item. L'ancien frontend, qui n'envoyait pas ce champ, reçoit donc une réponse HTTP 422 Unprocessable Entity.
+C'est pourquoi il faut ajouter owner_id dans la requête de création. 
+Les fichiers modifiés sont : 
+- frontend/app/routers/items.py, dans la route create_item_page, ajout de owner_id=1 lors de l'appel à api_client.create_item().
+- frontend/app/api_client.py, ajout du paramètre owner_id à la méthode create_item() et transmission de cette valeur dans le payload JSON envoyé au backend.
+Changement de contrat : le backend attend désormais que chaque item possède un propriétaire. Le frontend doit donc transmettre l'identifiant d'un utilisateur existant dans la base de données.
+
+# 8. conclusion
 **Conclusion :** l'autogénération Alembic est une aide à la création des migrations, mais le fichier généré doit être relu. Un renommage doit être traité explicitement pour éviter toute perte de données.

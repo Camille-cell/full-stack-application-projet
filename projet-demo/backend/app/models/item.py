@@ -5,8 +5,8 @@ from decimal import Decimal
 from sqlalchemy import BigInteger, Boolean, CheckConstraint, DateTime, ForeignKey, Numeric, String, Text, func
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
+from sqlalchemy.orm import relationship
 from app.models.base import Base
-
 
 class Item(Base):
     __tablename__ = "items"

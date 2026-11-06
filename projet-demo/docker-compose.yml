@@ -7,6 +7,8 @@ services:
     depends_on:
       db:
         condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
     ports:
       - "8000:8000"
     volumes:
@@ -41,5 +43,13 @@ services:
       timeout: 5s
       retries: 5
 
+  migrate:
+    build: ./backend
+    command: alembic upgrade head
+    env_file:
+      - .env
+    depends_on:
+      db:
+        condition: service_healthy
 volumes:
   postgres_data:

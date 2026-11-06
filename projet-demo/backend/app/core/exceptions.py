@@ -1,0 +1,9 @@
+# app/core/exceptions.py
+class DomainError(Exception):
+    def __init__(self, message: str) -> None:
+        self.message = message
+
+
+class RessourceIntrouvable(DomainError): ...
+class ConflitReservation(DomainError): ...
+class AccesRefuse(DomainError): ...
