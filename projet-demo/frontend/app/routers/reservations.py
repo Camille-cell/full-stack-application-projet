@@ -39,12 +39,8 @@ def create_reservation_page(
         item = api_client.get_item(item_id)
         reservations = api_client.list_reservations(item_id=item_id)
 
-        if exc.status_code==409:
-            erreurs=[exc.messages()]
-            status_code=409
-        else :
-            erreurs=exc.messages()
-            status_code=422
+        erreurs=exc.messages()
+        status_code=exc.status_code
             
         return templates.TemplateResponse(
             request,
@@ -52,7 +48,7 @@ def create_reservation_page(
             {
                 "item": item,
                 "reservations": reservations,
-                "erreurs": exc.messages(),
+                "erreurs": erreurs,
                 "saisie": saisie,
             },
             status_code=status_code,

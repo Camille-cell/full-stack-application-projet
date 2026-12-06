@@ -63,7 +63,7 @@ class ApiClient:
         return self._send(
             "POST",
             "/reservations",
-            json={"item_id": item_id, "date_debut": date_debut.isoformat(), "date_fin": date_fin.isoformat()},
+            json={"item_id": item_id, "borrower_id":1,"date_debut": date_debut.isoformat(), "date_fin": date_fin.isoformat()},
         )
 
     def create_item(
