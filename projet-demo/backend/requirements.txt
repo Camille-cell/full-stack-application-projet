@@ -7,3 +7,6 @@ SQLAlchemy==2.0.20
 psycopg[binary]==3.1.20
 alembic==1.20.0
 pydantic-settings==2.1.0
+PyJWT>=2,<3
+pydantic[email]>=2,<3
+python-multipart>=0.0.20,<1
