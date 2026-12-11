@@ -10,8 +10,8 @@ class Settings(BaseSettings):
 
     database_url: str
     sql_echo: bool = False
-    JWT_SECRET:str
-    JWT_EXPIRE_MINUTES:int=60
+    jwt_secret:str
+    jwt_expire_minutes:int=60
 
 
 settings = Settings()

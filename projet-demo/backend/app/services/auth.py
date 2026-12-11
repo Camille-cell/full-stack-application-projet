@@ -1,6 +1,6 @@
 from sqlalchemy.orm import Session
 from app.core.exceptions import EmailDejaUtilisee
-from app.core.security import hash_password
+from app.core.security import hash_password, verify_password
 from app.models.user import User
 from app.repositories.user import UserRepository
 from app.schemas.user import UserCreate
@@ -24,3 +24,11 @@ class AuthService:
                   display_name=data.display_name)
         
         return self.repository.add(user)
+
+    def authenticate_user(self, email : str, password : str) -> User | None : 
+        user=self.repository.get_by_email(email)
+        if user is None : 
+            return None
+        if not verify_password(password, user.password_hash):
+            return None
+        return user
