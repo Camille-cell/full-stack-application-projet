@@ -6,7 +6,6 @@ from typing import Literal
 
 class ReservationCreate(BaseModel):
     item_id: int = Field(gt=0)
-    borrower_id: int = Field(gt=0)
     date_debut: date
     date_fin: date
 

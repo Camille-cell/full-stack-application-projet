@@ -11,7 +11,7 @@ class Settings(BaseSettings):
     database_url: str
     sql_echo: bool = False
     jwt_secret:str
-    jwt_expire_minutes:int=60
+    jwt_expire_minutes :int=60
 
 
 settings = Settings()

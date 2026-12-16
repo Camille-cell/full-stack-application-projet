@@ -2,14 +2,14 @@
 
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Path, Query, Response, status
+from fastapi import APIRouter, Depends, Path, Query, Response, status, HTTPException
 from sqlalchemy.orm import Session
 
 from app.db.session import get_db
 from app.models.item import Item
 from app.schemas.item import ItemCreate, ItemRead, ItemUpdate
 from app.services.item import ItemService
-
+from app.api.deps import CurrentUser
 
 router = APIRouter(prefix="/items", tags=["items"])
 
@@ -47,10 +47,10 @@ def get_item(
     response_model=ItemRead,
     status_code=status.HTTP_201_CREATED,
 )
-def create_item(payload: ItemCreate, db: DbSession):
-    # Temporaire pour l'exercice : utiliser un utilisateur existant.
+def create_item(payload: ItemCreate, db: DbSession, current_user:CurrentUser,):
     # L'ownership sera traité ultérieurement.
-    item = Item( **payload.model_dump())
+    item = Item( **payload.model_dump(),
+    owner_id=current_user.id,)
 
     return ItemService(db).create(item)
 
@@ -60,10 +60,16 @@ def update_item(
     item_id: int,
     payload: ItemCreate,
     db: DbSession,
+    current_user: CurrentUser,
 ):
     service = ItemService(db)
-
+    item = service.get(item_id)
     # PUT remplace les champs modifiables de l'objet.
+    if item.owner_id != current_user.id:
+        raise HTTPException(
+            status_code=403,
+            detail="Vous n'êtes pas propriétaire de cet item.",
+        )
     return service.update(item_id, payload.model_dump())
 
 
@@ -72,8 +78,16 @@ def patch_item(
     item_id: int,
     payload: ItemUpdate,
     db: DbSession,
+    current_user: CurrentUser,
 ):
     service = ItemService(db)
+    item = service.get(item_id)
+
+    if item.owner_id != current_user.id:
+        raise HTTPException(
+            status_code=403,
+            detail="Vous n'êtes pas propriétaire de cet item.",
+        )
 
     return service.update(
         item_id,
@@ -84,7 +98,17 @@ def patch_item(
 @router.delete(
     "/{item_id}",
     status_code=status.HTTP_204_NO_CONTENT,
+    
 )
-def delete_item(item_id: int, db: DbSession):
-    ItemService(db).delete(item_id)
+def delete_item(item_id: int, db: DbSession, current_user: CurrentUser,):
+    service=ItemService(db)
+    item = service.get(item_id)
+
+    if item.owner_id != current_user.id:
+        raise HTTPException(
+            status_code=403,
+            detail="Vous n'êtes pas propriétaire de cet item.",
+        )
+    service.delete(item_id)
+
     return Response(status_code=status.HTTP_204_NO_CONTENT)

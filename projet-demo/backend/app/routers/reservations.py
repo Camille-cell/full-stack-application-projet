@@ -3,6 +3,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 
 from app.db.session import get_db
+from app.api.deps import CurrentUser
 from app.schemas.reservation import (
     ReservationCreate,
     ReservationRead,
@@ -30,6 +31,7 @@ def get_service_error(exc):
 @router.post("", response_model=ReservationRead, status_code=201)
 def create_reservation(
     payload: ReservationCreate,
+    current_user: CurrentUser,
     db: Session = Depends(get_db),
 ):
     service = ReservationService(db)
@@ -37,7 +39,7 @@ def create_reservation(
     try:
         return service.create(
             item_id=payload.item_id,
-            borrower_id=payload.borrower_id,
+            borrower_id=current_user.id,
             date_debut=payload.date_debut,
             date_fin=payload.date_fin,
         )
@@ -47,6 +49,7 @@ def create_reservation(
 
 @router.get("", response_model=list[ReservationRead])
 def list_reservations(
+    current_user: CurrentUser,
     item_id: int | None = Query(default=None, ge=1),
     skip: int = Query(default=0, ge=0),
     limit: int = Query(default=20, ge=1, le=100),
@@ -62,6 +65,7 @@ def list_reservations(
 @router.get("/{reservation_id}", response_model=ReservationRead)
 def get_reservation(
     reservation_id: int,
+    current_user: CurrentUser,
     db: Session = Depends(get_db),
 ):
     try:
@@ -74,6 +78,7 @@ def get_reservation(
 def cancel_reservation(
     reservation_id: int,
     payload: ReservationUpdate,
+    current_user: CurrentUser,
     db: Session = Depends(get_db),
 ):
     try:

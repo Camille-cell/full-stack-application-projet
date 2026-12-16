@@ -10,6 +10,7 @@ from fastapi.security import OAuth2PasswordRequestForm
 from app.core.security import create_access_token
 from app.core.config import settings
 from app.schemas.user import TokenResponse
+from app.api.deps import CurrentUser
 
 router=APIRouter(prefix="/auth", tags=["auth"])
 
@@ -34,7 +35,7 @@ def login(form_data:OAuth2PasswordRequestForm=Depends(),db:Session=Depends(get_d
         raise HTTPException(
         status_code=401,
         detail="Email ou mmot de passe incorrect.",
-        headers={"WWW-Authenticate ": "Bearer"}
+        headers={"WWW-Authenticate": "Bearer"}
     )
     access_token=create_access_token(user.id)
     return TokenResponse(
@@ -42,3 +43,8 @@ def login(form_data:OAuth2PasswordRequestForm=Depends(),db:Session=Depends(get_d
         token_type="bearer",
         expires_in=settings.jwt_expire_minutes*60
     )
+
+
+@router.get("/me", response_model=UserRead)
+def get_me(current_user: CurrentUser) -> UserRead:
+    return UserRead.model_validate(current_user)
