@@ -82,6 +82,6 @@ def cancel_reservation(
     db: Session = Depends(get_db),
 ):
     try:
-        return ReservationService(db).cancel(reservation_id)
+        return ReservationService(db).cancel(reservation_id, user_id=current_user.id)
     except (RessourceIntrouvable, ConflitReservation) as exc:
         get_service_error(exc)

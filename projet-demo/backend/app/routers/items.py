@@ -4,6 +4,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, Path, Query, Response, status, HTTPException
 from sqlalchemy.orm import Session
+from fastapi.responses import JSONResponse
 
 from app.db.session import get_db
 from app.models.item import Item
@@ -63,14 +64,8 @@ def update_item(
     current_user: CurrentUser,
 ):
     service = ItemService(db)
-    item = service.get(item_id)
-    # PUT remplace les champs modifiables de l'objet.
-    if item.owner_id != current_user.id:
-        raise HTTPException(
-            status_code=403,
-            detail="Vous n'êtes pas propriétaire de cet item.",
-        )
-    return service.update(item_id, payload.model_dump())
+    
+    return service.update(item_id, payload.model_dump(), user_id=current_user.id,)
 
 
 @router.patch("/{item_id}", response_model=ItemRead)
@@ -81,17 +76,11 @@ def patch_item(
     current_user: CurrentUser,
 ):
     service = ItemService(db)
-    item = service.get(item_id)
-
-    if item.owner_id != current_user.id:
-        raise HTTPException(
-            status_code=403,
-            detail="Vous n'êtes pas propriétaire de cet item.",
-        )
 
     return service.update(
         item_id,
         payload.model_dump(exclude_unset=True),
+        user_id=current_user.id
     )
 
 
@@ -102,13 +91,7 @@ def patch_item(
 )
 def delete_item(item_id: int, db: DbSession, current_user: CurrentUser,):
     service=ItemService(db)
-    item = service.get(item_id)
-
-    if item.owner_id != current_user.id:
-        raise HTTPException(
-            status_code=403,
-            detail="Vous n'êtes pas propriétaire de cet item.",
-        )
-    service.delete(item_id)
+    
+    service.delete(item_id, user_id=current_user.id)
 
     return Response(status_code=status.HTTP_204_NO_CONTENT)

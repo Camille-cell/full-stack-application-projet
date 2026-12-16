@@ -9,6 +9,7 @@ from app.services.item import ItemService
 from app.core.exceptions import (
     RessourceIntrouvable,
     ConflitReservation,
+    AccesRefuse,
 )
 
 
@@ -50,6 +51,12 @@ class ReservationService:
         # Vérifier que l'objet existe
         item = self.item_service.get(item_id)
 
+        # Empêcher de réserver son propre objet
+        if item.owner_id == borrower_id:
+            raise ConflitReservation(
+                "Vous ne pouvez pas réserver votre propre objet."
+            )
+
         # Vérifier que l'objet est disponible
         if not item.disponible:
             raise ConflitReservation(
@@ -73,19 +80,26 @@ class ReservationService:
             date_fin=date_fin,
             statut="active",
         )
-        print("AVANT INSERTION :", reservation.__dict__)
+        
 
         result = self.repository.add(reservation)
 
-        print("APRES INSERTION :", result.__dict__)
-        print("BORROWER ID :", result.borrower_id)
-
         return result
-        return self.repository.add(reservation)
+        
 
-    def cancel(self, reservation_id: int) -> Reservation:
+    def cancel(self, reservation_id: int, user_id : int, ) -> Reservation:
+
         reservation = self.get(reservation_id)
-
+        item = self.item_service.get(reservation.item_id)
+        
+        # Autoriser uniquement l'emprunteur ou le propriétaire
+        if (
+            reservation.borrower_id != user_id
+            and item.owner_id != user_id
+        ):
+            raise AccesRefuse(
+                "Vous ne pouvez pas annuler cette réservation."
+            )
         # Seule une réservation active peut être annulée
         if reservation.statut != "active":
             raise ConflitReservation(
