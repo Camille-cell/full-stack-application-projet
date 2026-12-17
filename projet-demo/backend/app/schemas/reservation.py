@@ -1,7 +1,7 @@
 
 from datetime import date
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 from typing import Literal
 
 class ReservationCreate(BaseModel):
@@ -9,6 +9,13 @@ class ReservationCreate(BaseModel):
     date_debut: date
     date_fin: date
 
+    @model_validator(mode="after")
+    def verifier_dates(self):
+        if self.date_fin <= self.date_debut:
+            raise ValueError(
+                "date_fin doit être strictement postérieure à date_debut"
+            )
+        return self
 
 class ReservationRead(BaseModel):
     model_config = ConfigDict(from_attributes=True)

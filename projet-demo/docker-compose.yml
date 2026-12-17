@@ -2,6 +2,8 @@
 services:
   backend:
     build: ./backend
+    environment: 
+      PYTHONPATH: /code
     env_file:
       - .env
     depends_on:

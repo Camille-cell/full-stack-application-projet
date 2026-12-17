@@ -19,7 +19,7 @@ class ReservationService:
         self.repository = ReservationRepository(db)
         self.item_service = ItemService(db)
 
-    def get(self, reservation_id: int) -> Reservation:
+    def get(self, reservation_id: int, borrower_id: int) -> Reservation:
         reservation = self.repository.get_by_id(reservation_id)
 
         if reservation is None:
@@ -27,15 +27,19 @@ class ReservationService:
                 f"La réservation {reservation_id} est introuvable."
             )
 
+        if reservation.borrower_id != borrower_id:
+            raise AccesRefuse("Vous ne pouvez pas consulter cette réservation.")
         return reservation
 
     def list(
         self,
+        borrower_id : int,
         item_id: int | None = None,
         skip: int = 0,
         limit: int = 20,
     ) -> list[Reservation]:
         return self.repository.list(
+            borrower_id=borrower_id,
             item_id=item_id,
             skip=skip,
             limit=limit,
@@ -53,7 +57,7 @@ class ReservationService:
 
         # Empêcher de réserver son propre objet
         if item.owner_id == borrower_id:
-            raise ConflitReservation(
+            raise AccesRefuse(
                 "Vous ne pouvez pas réserver votre propre objet."
             )
 
@@ -87,12 +91,15 @@ class ReservationService:
         return result
         
 
-    def cancel(self, reservation_id: int, user_id : int, ) -> Reservation:
-
-        reservation = self.get(reservation_id)
-        item = self.item_service.get(reservation.item_id)
+    def cancel(self, reservation_id: int, user_id: int) -> Reservation:
         
-        # Autoriser uniquement l'emprunteur ou le propriétaire
+        reservation = self.repository.get_by_id(reservation_id)
+
+        if reservation is None:
+            raise RessourceIntrouvable("Réservation introuvable.")
+
+        item = self.item_service.get(reservation.item_id)
+
         if (
             reservation.borrower_id != user_id
             and item.owner_id != user_id
@@ -100,12 +107,13 @@ class ReservationService:
             raise AccesRefuse(
                 "Vous ne pouvez pas annuler cette réservation."
             )
-        # Seule une réservation active peut être annulée
+        
         if reservation.statut != "active":
             raise ConflitReservation(
                 "Seule une réservation active peut être annulée."
             )
 
         reservation.statut = "annulee"
+
         return self.repository.update(reservation)
 

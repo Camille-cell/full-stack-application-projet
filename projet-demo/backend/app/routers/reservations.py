@@ -56,9 +56,11 @@ def list_reservations(
     db: Session = Depends(get_db),
 ):
     return ReservationService(db).list(
+        borrower_id=current_user.id,
         item_id=item_id,
         skip=skip,
         limit=limit,
+        
     )
 
 
@@ -69,7 +71,7 @@ def get_reservation(
     db: Session = Depends(get_db),
 ):
     try:
-        return ReservationService(db).get(reservation_id)
+        return ReservationService(db).get(reservation_id=reservation_id, borrower_id=current_user.id)
     except RessourceIntrouvable as exc:
         get_service_error(exc)
 

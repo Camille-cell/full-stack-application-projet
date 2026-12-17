@@ -16,11 +16,12 @@ class ReservationRepository:
 
     def list(
         self,
+        borrower_id : int,
         item_id: int | None = None,
         skip: int = 0,
         limit: int = 20,
     ) -> list[Reservation]:
-        stmt = select(Reservation)
+        stmt = select(Reservation).where(Reservation.borrower_id==borrower_id)
 
         # Filtre par objet
         if item_id is not None:

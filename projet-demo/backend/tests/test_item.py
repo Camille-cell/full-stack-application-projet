@@ -1,7 +1,10 @@
 # tests/test_item.py
 from fastapi.testclient import TestClient
 from app.main import app
-
+from app.models.user import User
+from app.core.exceptions import AccesRefuse
+from app.services.item import ItemService
+import pytest
 
 def test_get_item(client: TestClient, item_velo: dict) -> None:
     response = client.get(f"/items/{item_velo['id']}")
@@ -105,3 +108,203 @@ def test_create_item_description_invalide(client: TestClient) -> None:
     assert response.status_code == 422
 
 
+
+def test_get_item_anonyme(
+    anonymous_client: TestClient,
+    item_velo: dict,
+) -> None:
+    response = anonymous_client.get(f"/items/{item_velo['id']}")
+    assert response.status_code == 200
+
+
+def test_get_item_proprietaire(
+    client_alice: TestClient,
+    item_velo: dict,
+) -> None:
+    response = client_alice.get(f"/items/{item_velo['id']}")
+    assert response.status_code == 200
+
+
+def test_get_item_autre_utilisateur(
+    client_bob: TestClient,
+    item_velo: dict,
+) -> None:
+    response = client_bob.get(f"/items/{item_velo['id']}")
+    assert response.status_code == 200
+
+
+def test_create_item_anonyme(
+    anonymous_client: TestClient,
+) -> None:
+    response = anonymous_client.post(
+        "/items",
+        json={
+            "titre": "Vélo",
+            "description": "Vélo de test",
+            "tarif_jour": 10.0,
+        },
+    )
+    assert response.status_code == 401
+
+
+def test_create_item_proprietaire(
+    client_alice: TestClient,
+    alice: User,
+) -> None:
+    response = client_alice.post(
+        "/items",
+        json={
+            "titre": "Vélo Alice",
+            "description": "Vélo de test",
+            "tarif_jour": 10.0,
+        },
+    )
+
+    assert response.status_code == 201
+    assert response.json()["owner"]["id"] == alice.id
+
+
+def test_create_item_autre_utilisateur(
+    client_bob: TestClient,
+    bob: User,
+) -> None:
+    response = client_bob.post(
+        "/items",
+        json={
+            "titre": "Vélo Bob",
+            "description": "Vélo de test",
+            "tarif_jour": 10.0,
+        },
+    )
+
+    assert response.status_code == 201
+    assert response.json()["owner"]["id"] == bob.id
+
+
+def test_update_item_anonyme(
+    anonymous_client: TestClient,
+    item_velo: dict,
+) -> None:
+    response = anonymous_client.patch(
+        f"/items/{item_velo['id']}",
+        json={
+            "titre": "Nouveau titre",
+            "description": "Modification",
+            "tarif_jour": 12.0,
+        },
+    )
+    assert response.status_code == 401
+
+
+def test_update_item_proprietaire(
+    client_alice: TestClient,
+    item_velo: dict,
+) -> None:
+    response = client_alice.patch(
+        f"/items/{item_velo['id']}",
+        json={
+            "titre": "Vélo modifié",
+            "description": "Modification Alice",
+            "tarif_jour": 12.0,
+        },
+    )
+    assert response.status_code == 200
+
+
+def test_update_item_autre_utilisateur(
+    client_bob: TestClient,
+    item_velo: dict,
+) -> None:
+    response = client_bob.patch(
+        f"/items/{item_velo['id']}",
+        json={
+            "titre": "Vélo modifié par Bob",
+            "description": "Modification interdite",
+            "tarif_jour": 12.0,
+        },
+    )
+    assert response.status_code == 403
+
+
+def test_delete_item_anonyme(
+    anonymous_client: TestClient,
+    item_velo: dict,
+) -> None:
+    response = anonymous_client.delete(f"/items/{item_velo['id']}")
+    assert response.status_code == 401
+
+
+def test_delete_item_proprietaire(
+    client_alice: TestClient,
+    item_velo: dict,
+) -> None:
+    response = client_alice.delete(f"/items/{item_velo['id']}")
+    assert response.status_code == 204
+
+
+def test_delete_item_autre_utilisateur(
+    client_bob: TestClient,
+    item_velo: dict,
+) -> None:
+    response = client_bob.delete(f"/items/{item_velo['id']}")
+    assert response.status_code == 403
+
+
+
+def test_delete_item_anonyme(
+    anonymous_client: TestClient,
+    item_velo: dict,
+) -> None:
+    response = anonymous_client.delete(f"/items/{item_velo['id']}")
+    assert response.status_code == 401
+
+
+def test_delete_item_proprietaire(
+    client_alice: TestClient,
+    item_velo: dict,
+) -> None:
+    response = client_alice.delete(f"/items/{item_velo['id']}")
+    assert response.status_code == 204
+
+
+def test_delete_item_autre_utilisateur(
+    client_bob: TestClient,
+    item_velo: dict,
+) -> None:
+    response = client_bob.delete(f"/items/{item_velo['id']}")
+    assert response.status_code == 403
+
+
+
+def test_create_item_ignore_owner_id_envoye(
+    client_alice: TestClient,
+    alice: User,
+    bob: User,
+) -> None:
+    response = client_alice.post(
+        "/items",
+        json={
+            "titre": "Ordinateur",
+            "description": "Ordinateur de test",
+            "tarif_jour": 15.0,
+            "owner_id": bob.id,
+        },
+    )
+
+    assert response.status_code == 201
+    assert response.json()["owner"]["id"] == alice.id
+    assert response.json()["owner"]["id"] != bob.id
+
+
+def test_supprimer_item_autre_utilisateur_refuse(
+    db,
+    alice: User,
+    item_bob,
+) -> None:
+    service = ItemService(db)
+
+    with pytest.raises(AccesRefuse):
+        service.delete(
+            item_id=item_bob.id,
+            user_id=alice.id,
+        )

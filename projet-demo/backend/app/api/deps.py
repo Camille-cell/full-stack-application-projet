@@ -1,9 +1,4 @@
 # app/api/deps.py
-from collections.abc import Generator
-
-from sqlalchemy.orm import Session
-
-from app.db.session import SessionLocal
 from typing import Annotated
 
 from fastapi import Depends, HTTPException, status
@@ -15,14 +10,6 @@ from app.db.session import get_db
 from app.models.user import User
 from app.repositories.user import UserRepository
 
-
-
-def get_db() -> Generator[Session, None, None]:
-    db = SessionLocal()
-    try:
-        yield db
-    finally:
-        db.close()
 
 
 oauth2_scheme = OAuth2PasswordBearer(
