@@ -44,5 +44,10 @@ def create_access_token(user_id: int) -> str:
 
 
 def decode_access_token(token: str) -> int:
-    payload = jwt.decode(token, settings.jwt_secret, algorithms=["HS256"])
+    payload = jwt.decode(token, settings.jwt_secret, algorithms=["HS256"], options={"require" : ["sub", "iat", "exp"], })
+    user_id = payload.get("sub")
+
+    if not isinstance(user_id, str) or not user_id.isdigit():
+        raise jwt.InvalidTokenError("Identifiant utilisateur invalide")
+
     return int(payload["sub"])

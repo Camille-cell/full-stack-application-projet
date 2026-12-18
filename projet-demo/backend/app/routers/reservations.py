@@ -13,6 +13,7 @@ from app.services.reservation import ReservationService
 from app.core.exceptions import (
     RessourceIntrouvable,
     ConflitReservation,
+    AccesRefuse
 )
 
 router = APIRouter(prefix="/reservations", tags=["reservations"])
@@ -24,6 +25,9 @@ def get_service_error(exc):
 
     if isinstance(exc, ConflitReservation):
         raise HTTPException(status_code=409, detail=exc.message)
+
+    if isinstance(exc, AccesRefuse):
+        raise HTTPException(status_code=403, detail=exc.message)
 
     raise exc
 

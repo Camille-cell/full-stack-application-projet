@@ -2,11 +2,20 @@
 from fastapi import APIRouter, Request, Form, HTTPException
 from fastapi.responses import HTMLResponse, RedirectResponse, Response
 from typing import Annotated
-
+from datetime import date
 
 from app.api_client import ApiError
 from app.api_client import api_client
 from app.templating import templates
+from app.auth import Token
+
+from app.auth import COOKIE_JETON
+
+MESSAGES_RESERVATION = {
+    409: "Ce créneau n'est pas disponible.",
+    422: "Les dates saisies ne sont pas valides.",
+}
+
 
 router = APIRouter()
 
@@ -44,6 +53,14 @@ def create_item_page(
     tarif_jour: float = Form(...),
     disponible: bool = Form(False),
 ) -> Response:
+    
+    token = request.cookies.get(COOKIE_JETON)
+
+    if not token:
+        return RedirectResponse(
+            "/connexion?suivant=/items/new",
+            status_code=303,
+        )
     saisie = {
         "titre": titre,
         "description": description,
@@ -56,16 +73,21 @@ def create_item_page(
 
     try:
         item = api_client.create_item(
-            owner_id=1,# TODO séance 5 : utilisateur connecté
+            token=token,
             titre=titre,
             description=description_api,
             tarif_jour=tarif_jour,
             disponible=disponible,
         )
     except ApiError as exc:
-        # Seule l'erreur de validation du backend est traitée ici.
+        if exc.status_code == 401:
+            return RedirectResponse(
+                "/connexion?suivant=/items/new",
+                status_code=303,
+            )
         if exc.status_code != 422:
             raise
+
 
         return templates.TemplateResponse(
             request,
@@ -85,6 +107,45 @@ def create_item_page(
 
 @router.get("/items/{item_id}", response_class=HTMLResponse)
 def item_detail_page(request: Request, item_id: int) -> HTMLResponse:
+
     item = api_client.get_item(item_id)
-    reservations = api_client.list_reservations(item_id=item_id)
+    token = request.cookies.get(COOKIE_JETON)
+    reservations = []
+    if token:
+        reservations = api_client.list_reservations(
+            token=token,
+            item_id=item_id,
+        )
     return templates.TemplateResponse(request, "items/detail.html", {"item": item, "reservations": reservations, "erreurs": [], "saisie": {}})
+
+@router.post("/items/{item_id}/reservations")
+def reserver(
+    request: Request,
+    item_id: int,
+    date_debut: Annotated[date, Form()],
+    date_fin: Annotated[date, Form()],
+) -> Response:
+    token = request.cookies.get(COOKIE_JETON)
+
+    if not token:
+        return RedirectResponse(
+            f"/connexion?suivant=/items/{item_id}",
+            status_code=303,
+        )
+    try:
+        api_client.create_reservation(token, item_id, date_debut, date_fin)
+    except ApiError as exc:
+        if exc.status_code not in MESSAGES_RESERVATION:
+            raise  # 404, 503... : le gestionnaire global s'en charge
+        item = api_client.get_item(item_id)
+        return templates.TemplateResponse(
+            request,
+            "items/detail.html",
+            {
+                "item": item,
+                "erreur": MESSAGES_RESERVATION[exc.status_code],
+                "saisie": {"date_debut": date_debut, "date_fin": date_fin},
+            },
+            status_code=exc.status_code,
+        )
+    return RedirectResponse(f"/items/{item_id}?reservation=ok", status_code=303)

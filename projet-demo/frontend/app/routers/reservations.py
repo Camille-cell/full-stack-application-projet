@@ -6,6 +6,8 @@ from fastapi.responses import HTMLResponse, RedirectResponse, Response
 from app.api_client import ApiError, api_client
 from app.templating import templates
 
+from datetime import date
+
 router = APIRouter()
 
 

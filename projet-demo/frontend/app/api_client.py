@@ -40,9 +40,10 @@ class ApiClient:
     def __init__(self, base_url: str, timeout: float = 10) -> None:
         self._http = httpx.Client(base_url=base_url, timeout=timeout)
 
-    def _send(self, method: str, url: str, **kwargs: Any) -> Any:
+    def _send(self, method: str, url: str, *, token: str | None = None, **kwargs: Any) -> Any:
+        headers = {"Authorization": f"Bearer {token}"} if token else {}
         try:
-            response = self._http.request(method, url, **kwargs)
+            response = self._http.request(method, url, headers=headers, **kwargs)
         except httpx.RequestError as exc:
             raise ApiError(503, "Le service est momentanément indisponible.") from exc
         if response.is_error:
@@ -52,6 +53,18 @@ class ApiClient:
                 detail = response.text
             raise ApiError(response.status_code, detail)
         return response.json() if response.content else None
+    
+    def login(self, email: str, password: str) -> dict[str, Any]:
+        # formulaire OAuth2 : data= (encodé comme un formulaire), pas json=
+        return self._send("POST", "/auth/login", data={"username": email, "password": password})
+
+    def register(self, email: str, password: str, display_name: str) -> dict[str, Any]:
+        return self._send(
+            "POST",
+            "/auth/register",
+            json={"email": email, "password": password, "display_name": display_name},
+        )
+
 
     def list_items(self, limit: int = 20) -> list[dict[str, Any]]:
         return self._send("GET", "/items", params={"limit": limit})
@@ -59,41 +72,46 @@ class ApiClient:
     def get_item(self, item_id: int) -> dict[str, Any]:
         return self._send("GET", f"/items/{item_id}")
 
-    def create_reservation(self, item_id: int, date_debut: date, date_fin: date) -> dict[str, Any]:
+    def create_reservation(
+        self, token: str | None, item_id: int, date_debut: date, date_fin: date
+    ) -> dict[str, Any]:
         return self._send(
             "POST",
             "/reservations",
-            json={"item_id": item_id, "borrower_id":1,"date_debut": date_debut.isoformat(), "date_fin": date_fin.isoformat()},
+            token=token,
+            json={"item_id": item_id, "date_debut": date_debut.isoformat(), "date_fin": date_fin.isoformat()},
         )
 
     def create_item(
         self,
         *,
-        owner_id:int, # TODO scéance 5 : utilisateur connecté
+        token : str,
         titre: str,
         description: str | None,
         tarif_jour: float,
         disponible: bool,
     ) -> dict[str, Any]:
-        """Crée un objet via l'API backend."""
+        """Crée un objet via l'API backend pour l'utilisateur connecté."""
         payload = {
-            "owner_id" : owner_id,
+
             "titre": titre,
             "description": description,
             "tarif_jour": tarif_jour,
             "disponible": disponible,
         }
 
-        return self._send("POST", "/items", json=payload)
+        return self._send("POST", "/items", token=token, json=payload)
 
     def list_reservations(
         self,
+        token : str,
         item_id: int,
         limit: int = 20,
     ) -> list[dict[str, Any]]:
         return self._send(
             "GET",
             "/reservations",
+            token=token,
             params={
                 "item_id": item_id,
                 "limit": limit,
