@@ -109,8 +109,8 @@ En tant qu’utilisateur connecté, je veux consulter les avis laissés par les 
 AC-03.1  Given un objet dont le prêteur a des avis et un utilisateur connecté
          When  l'utilisateur consulte la fiche de l'objet
          Then  il voit les avis sur le prêteur, les commentaires éventuels,
-               le nom et le prénom de chaque emprunteur, son adresse mail,
-               le nombre d'avis et la note moyenne arrondie au demi-point le plus proche
+               le display_name de chaque emprunteur
+               le nombre d'avis et la note moyenne arrondie à un chiffre après la virgule
 
 AC-03.2  Given un utilisateur non connecté
          When  il tente de consulter les avis
@@ -147,11 +147,11 @@ AC-03.4  Given un prêteur qui n'existe pas
 | API (routes, codes de statut) | Ajouter la clôture d’une réservation, le dépôt d’un avis et la consultation des avis et agrégats. Codes attendus selon les conventions du projet : 401, 403, 404, 409 et 422. |
 | Autorisation (qui a le droit de quoi) | Le propriétaire du matériel clôture la réservation. Seul l’emprunteur associé peut laisser un avis. Seuls les utilisateurs connectés peuvent consulter les avis. Les identités proviennent de l’utilisateur connecté et de la réservation, jamais du corps de la requête. |
 | Frontend (écrans, formulaires) | Ajouter la clôture d’une réservation pour son propriétaire, le formulaire d’avis après clôture, et l’affichage des avis et de l’agrégat. Afficher la réputation sur la fiche de l’objet.|
-| Prérequis absents de l’existant | Aucune route ne permet actuellement de clôturer une réservation. Le statut `terminee` est reconnu par le modèle, mais le schéma de mise à jour et la route existante ne permettent que l’annulation. Le modèle utilisateur actuel contient display_name et email, mais pas de champs distincts pour le nom et le prénom. Il faudra vérifier comment fournir ces deux informations|
+| Prérequis absents de l’existant | Aucune route ne permet actuellement de clôturer une réservation. Le statut `terminee` est reconnu par le modèle, mais le schéma de mise à jour et la route existante ne permettent que l’annulation. Le modèle utilisateur actuel contient display_name, mais pas de champs distincts pour le nom et le prénom. Il faudra vérifier comment fournir ces deux informations|
 
 ### 6.2. Risques
 
-- **Sécurité** : les commentaires sont du contenu fourni par les utilisateurs et doivent être affichés sans exécuter de contenu actif. Les avis sont identifiables. L’absence de signalement et de modération est une limite acceptée du MVP. Le nom, le prénom et l’adresse mail seront visibles par tous les utilisateurs connectés. Leur conservation après suppression du compte doit être vérifiée au regard des règles applicables.
+- **Sécurité** : les commentaires sont du contenu fourni par les utilisateurs et doivent être affichés sans exécuter de contenu actif. Les avis sont identifiables. L’absence de signalement et de modération est une limite acceptée du MVP. Le nom, le prénom seront visibles par tous les utilisateurs connectés. Leur conservation après suppression du compte doit être vérifiée au regard des règles applicables.
 - **Données existantes** : la persistance des avis est nouvelle. La conservation des avis doit être garantie même si des suppressions en cascade existent sur les données associées.
 - **Performance** : la réputation requiert le calcul d’une moyenne et d’un nombre d’avis. Le comportement des requêtes devra être vérifié si le volume d’avis augmente.
 
@@ -173,9 +173,9 @@ AC-03.4  Given un prêteur qui n'existe pas
 | Le prêteur peut-il répondre ? | Oui | Non | **Non** — seuls les avis rédigés par les emprunteurs sont affichés. |
 | Prévoir signalement et modération dans le MVP ? | Oui | Non | **Non** — signalement et modération sont hors périmètre pour le moment. |
 | Où afficher la réputation ? | Profil prêteur | Fiche de l’objet | **Fiche de l’objet** — décision donnée pour le cadrage.|
-| Quelles informations identifieront l’emprunteur ? |	Nom et prénom |	Nom, prénom et adresse mail	Nom, prénom et adresse mail ,  décision donnée pour le cadrage.|
+| Quelles informations identifieront l’emprunteur ? |	Nom et prénom |	Nom, prénom ,  décision donnée pour le cadrage.|
 Quelle longueur maximale pour le commentaire ? |	50 mots	| Autre limite	50 mots maximum — décision donnée pour le cadrage.|
-|Comment afficher la moyenne ?	| Arrondi à l’unité	| Arrondi au demi-point	| Au demi-point le plus proche — décision donnée pour le cadrage.|
+|Comment afficher la moyenne ?	| Arrondi à l’unité	| Arrondi à un chiffre après la virgule	| Arrondi à un chiffre après la virgule — décision donnée pour le cadrage.|
 |Que deviennent les avis après suppression d’une entité liée ? |	Supprimés avec l’entité	Conservés	|Conservés, même après suppression du compte, du prêteur, de l’objet ou de la réservation — décision donnée pour le cadrage.|
 |Quelle période utiliser pour mesurer l’évolution ?	| Six mois |	Autre période	| Six mois après lancement, comparés aux six mois précédents — décision donnée pour le cadrage.|
 
