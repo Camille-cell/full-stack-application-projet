@@ -97,6 +97,8 @@ def list_items_page(
             params["q"] = q
         return f"/items?{urlencode(params)}"
 
+    has_previous = page > 1 and not page_out_of_range
+
     return templates.TemplateResponse(
         request,
         "items/list.html",
@@ -105,9 +107,9 @@ def list_items_page(
             "q": q or "",
             "recherche_active": bool(q and q.strip()),
             "page": page,
-            "has_previous": page > 1,
+            "has_previous": has_previous,
             "has_next": has_next,
-            "previous_url": page_url(page - 1) if page > 1 else None,
+            "previous_url": page_url(page - 1) if has_previous else None,
             "next_url": page_url(page + 1) if has_next else None,
             "page_out_of_range": page_out_of_range,
             "first_page_url": page_url(1) if page_out_of_range else None,
