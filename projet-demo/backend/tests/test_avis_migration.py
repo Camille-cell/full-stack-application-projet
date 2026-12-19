@@ -117,6 +117,7 @@ def _create_entities(connection: Connection) -> dict[str, int]:
     }
 
 
+
 def _insert_avis(
     connection: Connection,
     entities: dict[str, int],
@@ -130,9 +131,11 @@ def _insert_avis(
         text(
             "INSERT INTO avis "
             "(reservation_id, emprunteur_id, preteur_id, note, commentaire, "
-            "emprunteur_display_name_snapshot) "
+            "emprunteur_display_name_snapshot, "
+            "preteur_display_name_snapshot) "
             "VALUES (:reservation_id, :emprunteur_id, :preteur_id, :note, "
-            "'Avis de test', 'Emprunteur conservé') RETURNING id"
+            "'Avis de test', 'Emprunteur conservé', 'Prêteur conservé') "
+            "RETURNING id"
         ),
         {
             "reservation_id": (
@@ -180,9 +183,11 @@ def test_avis_migration_declares_expected_constraints(
 
     check_constraints = inspector.get_check_constraints("avis")
     assert any(
-        "note BETWEEN 1 AND 5" in constraint["sqltext"]
+        constraint["name"] == "ck_avis_note_between_1_and_5"
+        and "note >= 1" in constraint["sqltext"]
+        and "note <= 5" in constraint["sqltext"]
         for constraint in check_constraints
-    )
+)
 
     foreign_keys = inspector.get_foreign_keys("avis")
     assert {
@@ -195,8 +200,8 @@ def test_avis_migration_declares_expected_constraints(
     } == {
         (("reservation_id",), "reservations", ("id",)),
         (("emprunteur_id",), "users", ("id",)),
-        (("preteur_id",), "users", ("id",)),
     }
+
     assert all(
         foreign_key.get("options", {}).get("ondelete", "").upper() == "SET NULL"
         for foreign_key in foreign_keys
@@ -204,12 +209,15 @@ def test_avis_migration_declares_expected_constraints(
     columns = {
         column["name"]: column for column in inspector.get_columns("avis")
     }
-    assert all(
-        columns[column]["nullable"]
-        for column in ("reservation_id", "emprunteur_id", "preteur_id")
-    )
+
+    assert columns["reservation_id"]["nullable"]
+    assert columns["emprunteur_id"]["nullable"]
+    assert not columns["preteur_id"]["nullable"]
     assert columns["commentaire"]["nullable"]
+
     assert not columns["emprunteur_display_name_snapshot"]["nullable"]
+    assert not columns["preteur_display_name_snapshot"]["nullable"]
+
     assert any(
         index["column_names"] == ["preteur_id"]
         for index in inspector.get_indexes("avis")
@@ -226,8 +234,8 @@ def test_avis_migration_rejects_duplicate_reservation(
         migration_connection,
         "INSERT INTO avis "
         "(reservation_id, emprunteur_id, preteur_id, note, "
-        "emprunteur_display_name_snapshot) "
-        "VALUES (:reservation_id, :emprunteur_id, :preteur_id, 4, 'Autre')",
+        "emprunteur_display_name_snapshot, preteur_display_name_snapshot) "
+        "VALUES (:reservation_id, :emprunteur_id, :preteur_id, 4, 'Autre', 'Prêteur conservé')",
         entities,
     )
 
@@ -244,8 +252,9 @@ def test_avis_migration_enforces_note_check(
         migration_connection,
         "INSERT INTO avis "
         "(reservation_id, emprunteur_id, preteur_id, note, "
-        "emprunteur_display_name_snapshot) "
-        "VALUES (:reservation_id, :emprunteur_id, :preteur_id, :note, 'Test')",
+        "emprunteur_display_name_snapshot, preteur_display_name_snapshot) "
+        "VALUES (:reservation_id, :emprunteur_id, :preteur_id, :note, "
+        "'Test', 'Prêteur conservé')",
         parameters,
     )
 
@@ -256,14 +265,15 @@ def test_avis_migration_rejects_invalid_foreign_keys(
     entities = _create_entities(migration_connection)
     invalid_id = -1
 
-    for column in ("reservation_id", "emprunteur_id", "preteur_id"):
+    for column in ("reservation_id", "emprunteur_id"):
         values = entities.copy()
         values[column] = invalid_id
         statement = (
             "INSERT INTO avis "
             "(reservation_id, emprunteur_id, preteur_id, note, "
-            "emprunteur_display_name_snapshot) "
-            "VALUES (:reservation_id, :emprunteur_id, :preteur_id, 5, 'Test')"
+            "emprunteur_display_name_snapshot, preteur_display_name_snapshot) "
+            "VALUES (:reservation_id, :emprunteur_id, :preteur_id, "
+            "5, 'Test', 'Prêteur conservé')"
         )
         _assert_integrity_error(migration_connection, statement, values)
 
@@ -278,11 +288,7 @@ def test_avis_migration_rejects_invalid_foreign_keys(
             "emprunteur_id",
             {"reservation_id", "emprunteur_id"},
         ),
-        (
-            "users",
-            "preteur_id",
-            {"reservation_id", "preteur_id"},
-        ),
+       
     ],
 )
 def test_avis_migration_preserves_snapshot_after_linked_deletion(
@@ -311,3 +317,50 @@ def test_avis_migration_preserves_snapshot_after_linked_deletion(
     for column in expected_null_columns:
         assert avis[column] is None
 
+def test_avis_migration_accepts_historical_preteur_id(
+    migration_connection: Connection,
+) -> None:
+    entities = _create_entities(migration_connection)
+
+    avis_id = _insert_avis(
+        migration_connection,
+        entities,
+        preteur_id=-1,
+    )
+
+    avis = migration_connection.execute(
+        text(
+            "SELECT preteur_id, preteur_display_name_snapshot "
+            "FROM avis WHERE id = :id"
+        ),
+        {"id": avis_id},
+    ).mappings().one()
+
+    assert avis["preteur_id"] == -1
+    assert avis["preteur_display_name_snapshot"] == "Prêteur conservé"
+
+def test_avis_migration_preserves_preteur_after_user_deletion(
+    migration_connection: Connection,
+) -> None:
+    entities = _create_entities(migration_connection)
+    avis_id = _insert_avis(migration_connection, entities)
+
+    preteur_id = entities["preteur_id"]
+
+    migration_connection.execute(
+        text("DELETE FROM users WHERE id = :id"),
+        {"id": preteur_id},
+    )
+
+    avis = migration_connection.execute(
+        text(
+            "SELECT reservation_id, preteur_id, "
+            "preteur_display_name_snapshot "
+            "FROM avis WHERE id = :id"
+        ),
+        {"id": avis_id},
+    ).mappings().one()
+
+    assert avis["reservation_id"] is None
+    assert avis["preteur_id"] == preteur_id
+    assert avis["preteur_display_name_snapshot"] == "Prêteur conservé"

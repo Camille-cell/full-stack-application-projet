@@ -49,9 +49,12 @@ services:
   migrate:
     build: ./backend
     command: alembic upgrade head
+    environment:
+      PYTHONPATH: /code
     env_file:
       - .env
     volumes:
+      - ./backend/app:/code/app
       - ./backend/alembic:/code/alembic
     depends_on:
       db:

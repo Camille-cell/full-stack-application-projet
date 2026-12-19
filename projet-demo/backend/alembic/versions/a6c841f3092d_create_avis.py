@@ -23,11 +23,16 @@ def upgrade() -> None:
         sa.Column("id", sa.BigInteger(), autoincrement=True, nullable=False),
         sa.Column("reservation_id", sa.BigInteger(), nullable=True),
         sa.Column("emprunteur_id", sa.BigInteger(), nullable=True),
-        sa.Column("preteur_id", sa.BigInteger(), nullable=True),
+        sa.Column("preteur_id", sa.BigInteger(), nullable=False),
         sa.Column("note", sa.Integer(), nullable=False),
         sa.Column("commentaire", sa.Text(), nullable=True),
         sa.Column(
             "emprunteur_display_name_snapshot",
+            sa.String(length=80),
+            nullable=False,
+        ),
+        sa.Column(
+            "preteur_display_name_snapshot",
             sa.String(length=80),
             nullable=False,
         ),
@@ -36,23 +41,19 @@ def upgrade() -> None:
             name="ck_avis_note_between_1_and_5",
         ),
         sa.ForeignKeyConstraint(
-            ["emprunteur_id"],
-            ["users.id"],
-            name="fk_avis_emprunteur_id",
-            ondelete="SET NULL",
-        ),
-        sa.ForeignKeyConstraint(
-            ["preteur_id"],
-            ["users.id"],
-            name="fk_avis_preteur_id",
-            ondelete="SET NULL",
-        ),
-        sa.ForeignKeyConstraint(
             ["reservation_id"],
             ["reservations.id"],
             name="fk_avis_reservation_id",
             ondelete="SET NULL",
         ),
+        sa.ForeignKeyConstraint(
+            ["emprunteur_id"],
+            ["users.id"],
+            name="fk_avis_emprunteur_id",
+            ondelete="SET NULL",
+        ),
+        
+        
         sa.PrimaryKeyConstraint("id"),
         sa.UniqueConstraint("reservation_id", name="uq_avis_reservation_id"),
     )

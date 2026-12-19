@@ -1,3 +1,4 @@
+
 from sqlalchemy import (
     BigInteger,
     CheckConstraint,
@@ -44,20 +45,22 @@ class Avis(Base):
         nullable=True,
     )
 
-    preteur_id: Mapped[int | None] = mapped_column(
+    # Identifiant historique : volontairement sans clé étrangère.
+    preteur_id: Mapped[int] = mapped_column(
         BigInteger,
-        ForeignKey(
-            "users.id",
-            ondelete="SET NULL",
-            name="fk_avis_preteur_id",
-        ),
-        nullable=True,
+        nullable=False,
         index=True,
     )
 
     note: Mapped[int] = mapped_column(Integer, nullable=False)
     commentaire: Mapped[str | None] = mapped_column(Text, nullable=True)
+
     emprunteur_display_name_snapshot: Mapped[str] = mapped_column(
+        String(80),
+        nullable=False,
+    )
+
+    preteur_display_name_snapshot: Mapped[str] = mapped_column(
         String(80),
         nullable=False,
     )
