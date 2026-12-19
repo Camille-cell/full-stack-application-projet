@@ -1,4 +1,15 @@
-# 1er prompt
+# 01 — Spécification
+
+## Métadonnées
+
+- **Source :** fichier de prompts retrouvé dans ce dossier; date et session non indiquées.
+- **Objectif :** cadrer la fonctionnalité, puis finaliser la fiche avant la planification.
+
+## Prompts retrouvés
+
+### Prompt 1 — Cadrage initial
+
+````text
 Je souhaite développer une nouvelle fonctionnalité pour GearShare : la recherche d'annonces.
 
 Utilise le skill `fiche-feature` pour cadrer cette fonctionnalité.
@@ -19,9 +30,11 @@ Respecte intégralement la démarche du skill :
 5. Rédige la fiche dans `docs/features/recherche-annonces/fiche.md`, à partir du template existant.
 
 Ne commence surtout pas l'implémentation.
+````
 
-# 2e prompt
+### Prompt 2 — Finalisation de la fiche
 
+````text
 Je souhaite finaliser la fiche fonctionnelle docs/features/recherche-annonces/fiche.md avant de passer à la planification.
 
 Relis la fiche actuelle et applique les améliorations suivantes en respectant le skill fiche-feature et le template du projet.
@@ -71,3 +84,4 @@ Les modifications effectuées.
 Les éventuels points qui restent à trancher.
 Les critères d'acceptation retenus.
 Laisse le statut de la fiche à « brouillon » : je souhaite effectuer une dernière relecture avant de la valider. fiche.m
+````
