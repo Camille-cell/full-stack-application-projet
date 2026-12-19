@@ -1,3 +1,5 @@
+from collections.abc import Sequence
+
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -19,6 +21,22 @@ class AvisRepository:
             .order_by(Avis.id)
         )
         return list(self.db.scalars(stmt).all())
+
+    def reservation_ids_with_avis(
+        self,
+        reservation_ids: Sequence[int],
+    ) -> set[int]:
+        if not reservation_ids:
+            return set()
+
+        stmt = select(Avis.reservation_id).where(
+            Avis.reservation_id.in_(reservation_ids)
+        )
+        return {
+            reservation_id
+            for reservation_id in self.db.scalars(stmt).all()
+            if reservation_id is not None
+        }
 
     def add(self, avis: Avis) -> Avis:
         self.db.add(avis)

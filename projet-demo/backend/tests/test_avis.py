@@ -300,12 +300,12 @@ def test_depot_avis_refuse_les_identifiants_du_corps(
 
 
 def test_ac_03_1_reputation_identite_nombre_commentaire_et_moyenne_une_decimale(
+    client_alice: TestClient,
     client_bob: TestClient,
     client_charlie: TestClient,
     reservation_active: dict,
     item_velo: dict,
     alice: User,
-    db: Session,
 ) -> None:
     seconde = client_charlie.post(
         "/reservations",
@@ -317,8 +317,25 @@ def test_ac_03_1_reputation_identite_nombre_commentaire_et_moyenne_une_decimale(
     )
     assert seconde.status_code == 201
 
-    _set_reservation_status(db, reservation_active["id"], "terminee")
-    _set_reservation_status(db, seconde.json()["id"], "terminee")
+    troisieme = client_bob.post(
+        "/reservations",
+        json={
+            "item_id": item_velo["id"],
+            "date_debut": "2027-03-10",
+            "date_fin": "2027-03-15",
+        },
+    )
+    assert troisieme.status_code == 201
+
+    for reservation_id in (
+        reservation_active["id"],
+        seconde.json()["id"],
+        troisieme.json()["id"],
+    ):
+        cloture = client_alice.post(
+            f"/reservations/{reservation_id}/cloturer"
+        )
+        assert cloture.status_code == 200
 
     bob_avis = client_bob.post(
         f"/reservations/{reservation_active['id']}/avis",
@@ -328,26 +345,63 @@ def test_ac_03_1_reputation_identite_nombre_commentaire_et_moyenne_une_decimale(
         f"/reservations/{seconde.json()['id']}/avis",
         json={"note": 5, "commentaire": "Prêt ponctuel."},
     )
+    bob_second_avis = client_bob.post(
+        f"/reservations/{troisieme.json()['id']}/avis",
+        json={"note": 4, "commentaire": "Retour rapide."},
+    )
     assert bob_avis.status_code == 201
     assert charlie_avis.status_code == 201
+    assert bob_second_avis.status_code == 201
 
     response = client_charlie.get(f"/users/{alice.id}/avis")
 
     assert response.status_code == 200
     data = response.json()
-    assert data["nombre_avis"] == 2
-    assert data["moyenne"] == 4.5
+    assert data["nombre_avis"] == 3
+    assert data["moyenne"] == 4.3
     assert [
         avis["emprunteur_display_name_snapshot"] for avis in data["avis"]
-    ] == ["Bob", "Charlie"]
+    ] == ["Bob", "Charlie", "Bob"]
     assert [avis["commentaire"] for avis in data["avis"]] == [
         "Vélo propre.",
         "Prêt ponctuel.",
+        "Retour rapide.",
     ]
     assert all(
         "email" not in avis and "password_hash" not in avis
         for avis in data["avis"]
     )
+
+
+def test_liste_reservations_indique_si_avis_depose(
+    client_alice: TestClient,
+    client_bob: TestClient,
+    client_charlie: TestClient,
+    reservation_active: dict,
+) -> None:
+    cloture = client_alice.post(
+        f"/reservations/{reservation_active['id']}/cloturer"
+    )
+    assert cloture.status_code == 200
+    params = {"item_id": reservation_active["item_id"]}
+
+    avant_avis = client_bob.get("/reservations", params=params)
+    assert avant_avis.status_code == 200
+    assert avant_avis.json()[0]["avis_depose"] is False
+
+    depot = client_bob.post(
+        f"/reservations/{reservation_active['id']}/avis",
+        json={"note": 5},
+    )
+    assert depot.status_code == 201
+
+    apres_avis = client_bob.get("/reservations", params=params)
+    assert apres_avis.status_code == 200
+    assert apres_avis.json()[0]["avis_depose"] is True
+
+    autre_emprunteur = client_charlie.get("/reservations", params=params)
+    assert autre_emprunteur.status_code == 200
+    assert autre_emprunteur.json() == []
 
 
 def test_ac_03_2_consultation_avis_sans_authentification(

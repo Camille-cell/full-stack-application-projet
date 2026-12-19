@@ -29,5 +29,9 @@ class ReservationRead(BaseModel):
     terminee_at: datetime | None
 
 
+class ReservationBorrowerRead(ReservationRead):
+    avis_depose: bool
+
+
 class ReservationUpdate(BaseModel):
     statut: Literal["annulee"]

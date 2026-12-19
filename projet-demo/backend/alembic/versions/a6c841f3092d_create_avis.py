@@ -31,11 +31,7 @@ def upgrade() -> None:
             sa.String(length=80),
             nullable=False,
         ),
-        sa.Column(
-            "preteur_display_name_snapshot",
-            sa.String(length=80),
-            nullable=False,
-        ),
+    
         sa.CheckConstraint(
             "note BETWEEN 1 AND 5",
             name="ck_avis_note_between_1_and_5",

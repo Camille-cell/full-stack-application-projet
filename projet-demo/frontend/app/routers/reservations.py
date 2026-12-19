@@ -102,6 +102,6 @@ def create_avis_page(
         )
 
     return RedirectResponse(
-        url=f"/items/{item_id}?avis={reservation_id}",
+        url=f"/items/{item_id}",
         status_code=303,
     )

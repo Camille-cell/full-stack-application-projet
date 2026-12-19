@@ -5,6 +5,7 @@ from sqlalchemy.orm import Session
 from sqlalchemy import func
 
 from app.models.reservation import Reservation
+from app.repositories.avis import AvisRepository
 from app.repositories.reservation import ReservationRepository
 from app.services.item import ItemService
 from app.core.exceptions import (
@@ -18,6 +19,7 @@ class ReservationService:
     def __init__(self, db: Session) -> None:
         self.db = db
         self.repository = ReservationRepository(db)
+        self.avis_repository = AvisRepository(db)
         self.item_service = ItemService(db)
 
     def get(self, reservation_id: int, borrower_id: int) -> Reservation:
@@ -45,6 +47,27 @@ class ReservationService:
             skip=skip,
             limit=limit,
         )
+
+    def list_for_borrower_with_avis_status(
+        self,
+        borrower_id: int,
+        item_id: int | None = None,
+        skip: int = 0,
+        limit: int = 20,
+    ) -> list[tuple[Reservation, bool]]:
+        reservations = self.repository.list_for_borrower(
+            borrower_id=borrower_id,
+            item_id=item_id,
+            skip=skip,
+            limit=limit,
+        )
+        reservation_ids_with_avis = self.avis_repository.reservation_ids_with_avis(
+            [reservation.id for reservation in reservations]
+        )
+        return [
+            (reservation, reservation.id in reservation_ids_with_avis)
+            for reservation in reservations
+        ]
 
     def list_active_for_item(
         self,

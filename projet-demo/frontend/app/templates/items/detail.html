@@ -90,7 +90,7 @@
                 <button type="submit">Annuler</button>
               </form>
             {% elif reservation.statut == "terminee" and not est_proprietaire %}
-              {% if request.query_params.get("avis") == reservation.id|string %}
+              {% if reservation.avis_depose %}
                 <p class="alerte alerte-succes">Votre avis est enregistré.</p>
               {% else %}
                 <form
