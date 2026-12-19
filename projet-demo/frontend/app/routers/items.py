@@ -76,9 +76,17 @@ def item_detail_response(
 
 
 @router.get("/items", response_class=HTMLResponse)
-def list_items_page(request: Request) -> HTMLResponse:
-    items = api_client.list_items()
-    return templates.TemplateResponse(request, "items/list.html", {"items": items})
+def list_items_page(request: Request, q: str | None = None) -> HTMLResponse:
+    items = api_client.list_items(q=q)
+    return templates.TemplateResponse(
+        request,
+        "items/list.html",
+        {
+            "items": items,
+            "q": q or "",
+            "recherche_active": bool(q and q.strip()),
+        },
+    )
 
 @router.get("/items/new", response_class=HTMLResponse)
 def new_item_page(request: Request) -> HTMLResponse:

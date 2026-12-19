@@ -1,6 +1,6 @@
 # Fiche feature — Recherche d’annonces
 
-**Statut** : brouillon  
+**Statut** : Validée  
 **Auteurs** : Camille-Fahy  
 **Date** : 2026-12-19
 
