@@ -1,11 +1,12 @@
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
-from app.routers import auth, items, reservations
+from app.routers import auth, avis, items, reservations
 from app.models import Item, User, Reservation
 from app.core.exceptions import (
     DomainError,
     RessourceIntrouvable,
     ConflitReservation,
+    ConflitAvis,
     AccesRefuse,
     EmailDejaUtilisee,
 )
@@ -13,6 +14,7 @@ from app.core.exceptions import (
 app = FastAPI(title="GearShare API", version="0.1.0")
 app.include_router(items.router)
 app.include_router(reservations.router)
+app.include_router(avis.router)
 app.include_router(auth.router)
 
 @app.get("/health", tags=["monitoring"])
@@ -26,7 +28,7 @@ async def handle_domain_error(
 ) -> JSONResponse:
     if isinstance(exc, RessourceIntrouvable):
         status_code = 404
-    elif isinstance(exc, ConflitReservation):
+    elif isinstance(exc, (ConflitReservation, ConflitAvis)):
         status_code = 409
     elif isinstance(exc, EmailDejaUtilisee):
         status_code = 409
