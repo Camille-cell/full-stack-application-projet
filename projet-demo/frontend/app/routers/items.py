@@ -1,8 +1,9 @@
 # app/routers/items.py
-from fastapi import APIRouter, Request, Form
+from fastapi import APIRouter, Query, Request, Form
 from fastapi.responses import HTMLResponse, RedirectResponse, Response
 from typing import Annotated, Any
 from datetime import date
+from urllib.parse import urlencode
 
 from app.api_client import ApiError
 from app.api_client import api_client
@@ -76,9 +77,44 @@ def item_detail_response(
 
 
 @router.get("/items", response_class=HTMLResponse)
-def list_items_page(request: Request) -> HTMLResponse:
-    items = api_client.list_items()
-    return templates.TemplateResponse(request, "items/list.html", {"items": items})
+def list_items_page(
+    request: Request,
+    q: str | None = None,
+    page: int = Query(default=1, ge=1),
+) -> HTMLResponse:
+    items = api_client.list_items(
+        limit=21,
+        skip=(page - 1) * 20,
+        q=q,
+    )
+    has_next = len(items) > 20
+    displayed_items = items[:20]
+    page_out_of_range = page > 1 and not displayed_items
+
+    def page_url(target_page: int) -> str:
+        params: dict[str, int | str] = {"page": target_page}
+        if q is not None:
+            params["q"] = q
+        return f"/items?{urlencode(params)}"
+
+    has_previous = page > 1 and not page_out_of_range
+
+    return templates.TemplateResponse(
+        request,
+        "items/list.html",
+        {
+            "items": displayed_items,
+            "q": q or "",
+            "recherche_active": bool(q and q.strip()),
+            "page": page,
+            "has_previous": has_previous,
+            "has_next": has_next,
+            "previous_url": page_url(page - 1) if has_previous else None,
+            "next_url": page_url(page + 1) if has_next else None,
+            "page_out_of_range": page_out_of_range,
+            "first_page_url": page_url(1) if page_out_of_range else None,
+        },
+    )
 
 @router.get("/items/new", response_class=HTMLResponse)
 def new_item_page(request: Request) -> HTMLResponse:

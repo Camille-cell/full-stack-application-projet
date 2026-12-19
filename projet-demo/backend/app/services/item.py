@@ -13,7 +13,7 @@ class ItemService:
     def _check_owner(self, item, user_id : int):
             if item.owner_id!=user_id:
                 raise AccesRefuse("Vous n'êtes pas propriétaire de cet item.")
-            
+
     def get(self, item_id: int) -> Item:
         item = self.repository.get_by_id(item_id)
 
@@ -31,10 +31,14 @@ class ItemService:
         search: str | None = None,
         disponible: bool | None = None,
     ) -> list[Item]:
+        normalized_search = search.strip() if search is not None else None
+        if normalized_search == "":
+            normalized_search = None
+
         return self.repository.list(
             skip=skip,
             limit=limit,
-            search=search,
+            search=normalized_search,
             disponible=disponible,
         )
 
@@ -53,7 +57,7 @@ class ItemService:
         return item
 
     def delete(self, item_id: int, user_id : int, ) -> None:
-        
+
         item = self.get(item_id)
         self._check_owner(item, user_id)
         self.repository.delete(item)

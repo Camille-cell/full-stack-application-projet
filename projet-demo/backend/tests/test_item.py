@@ -2,9 +2,22 @@
 from fastapi.testclient import TestClient
 from app.main import app
 from app.models.user import User
+from app.models.item import Item
 from app.core.exceptions import AccesRefuse
 from app.services.item import ItemService
 import pytest
+
+
+def create_test_item(db, owner: User, titre: str, description: str = "Description") -> Item:
+    item = Item(
+        owner_id=owner.id,
+        titre=titre,
+        description=description,
+        tarif_jour=10.0,
+    )
+    db.add(item)
+    db.flush()
+    return item
 
 def test_get_item(client: TestClient, item_velo: dict) -> None:
     response = client.get(f"/items/{item_velo['id']}")
@@ -308,3 +321,183 @@ def test_supprimer_item_autre_utilisateur_refuse(
             item_id=item_bob.id,
             user_id=alice.id,
         )
+
+
+def test_ac_01_1_recherche_partielle_dans_le_titre(
+    db,
+    alice: User,
+    anonymous_client: TestClient,
+) -> None:
+    trotinette = create_test_item(db, alice, "trotinette-bob")
+    create_test_item(db, alice, "Vélo")
+
+    response = anonymous_client.get("/items", params={"q": "troti"})
+
+    assert response.status_code == 200
+    assert [item["id"] for item in response.json()] == [trotinette.id]
+
+
+def test_ac_01_2_recherche_insensible_a_la_casse(
+    db,
+    alice: User,
+    anonymous_client: TestClient,
+) -> None:
+    trotinette = create_test_item(db, alice, "Trotinette électrique")
+
+    lower = anonymous_client.get("/items", params={"q": "trotinette"})
+    upper = anonymous_client.get("/items", params={"q": "TROTINETTE"})
+
+    assert lower.status_code == 200
+    assert upper.status_code == 200
+    assert [item["id"] for item in lower.json()] == [trotinette.id]
+    assert [item["id"] for item in upper.json()] == [trotinette.id]
+
+
+def test_ac_01_3_recherche_ignore_la_description(
+    db,
+    alice: User,
+    anonymous_client: TestClient,
+) -> None:
+    create_test_item(
+        db,
+        alice,
+        "Vélo",
+        description="Une trotinette est disponible",
+    )
+
+    response = anonymous_client.get("/items", params={"q": "trotinette"})
+
+    assert response.status_code == 200
+    assert response.json() == []
+
+
+def test_ac_01_4_recherche_vide_ou_espaces_retourne_tout(
+    db,
+    alice: User,
+    anonymous_client: TestClient,
+) -> None:
+    first = create_test_item(db, alice, "Premier")
+    second = create_test_item(db, alice, "Second")
+
+    responses = [
+        anonymous_client.get("/items"),
+        anonymous_client.get("/items", params={"q": ""}),
+        anonymous_client.get("/items", params={"q": "   "}),
+        anonymous_client.get("/items", params={"q": "  Premier  "}),
+    ]
+
+    assert all(response.status_code == 200 for response in responses)
+    assert [item["id"] for item in responses[0].json()] == [first.id, second.id]
+    assert [item["id"] for item in responses[1].json()] == [first.id, second.id]
+    assert [item["id"] for item in responses[2].json()] == [first.id, second.id]
+    assert [item["id"] for item in responses[3].json()] == [first.id]
+
+
+def test_ac_01_5_pourcent_recherche_litterale(
+    db,
+    alice: User,
+    anonymous_client: TestClient,
+) -> None:
+    match = create_test_item(db, alice, "Kit 100%")
+    create_test_item(db, alice, "Kit 100X")
+
+    response = anonymous_client.get("/items", params={"q": "100%"})
+
+    assert response.status_code == 200
+    assert [item["id"] for item in response.json()] == [match.id]
+
+
+def test_ac_01_6_underscore_recherche_litterale(
+    db,
+    alice: User,
+    anonymous_client: TestClient,
+) -> None:
+    match = create_test_item(db, alice, "Multi_outil")
+    create_test_item(db, alice, "MultiXoutil")
+
+    response = anonymous_client.get("/items", params={"q": "Multi_"})
+
+    assert response.status_code == 200
+    assert [item["id"] for item in response.json()] == [match.id]
+
+
+def test_caractere_echappement_recherche_litterale(
+    db,
+    alice: User,
+    anonymous_client: TestClient,
+) -> None:
+    match = create_test_item(db, alice, "Outil \\ spécial")
+    create_test_item(db, alice, "Outil X spécial")
+
+    response = anonymous_client.get("/items", params={"q": "\\"})
+
+    assert response.status_code == 200
+    assert [item["id"] for item in response.json()] == [match.id]
+
+
+def test_ac_01_7_recherche_publique_identique_anonyme_connecte(
+    db,
+    alice: User,
+    anonymous_client: TestClient,
+    client_alice: TestClient,
+) -> None:
+    match = create_test_item(db, alice, "trotinette-bob")
+    create_test_item(db, alice, "Vélo")
+
+    anonymous = anonymous_client.get("/items", params={"q": "trotinette"})
+    authenticated = client_alice.get("/items", params={"q": "trotinette"})
+
+    assert anonymous.status_code == 200
+    assert authenticated.status_code == 200
+    assert anonymous.json() == authenticated.json()
+    assert [item["id"] for item in anonymous.json()] == [match.id]
+
+
+def test_ac_02_1_parcours_pages_sans_perte_ni_doublon(
+    db,
+    alice: User,
+    anonymous_client: TestClient,
+) -> None:
+    expected_all = [
+        create_test_item(db, alice, "Trotinette A"),
+        create_test_item(db, alice, "Vélo B"),
+        create_test_item(db, alice, "Trotinette C"),
+        create_test_item(db, alice, "Camion D"),
+        create_test_item(db, alice, "Trotinette E"),
+    ]
+    expected_search = [
+        item for item in expected_all if "trotinette" in item.titre.lower()
+    ]
+
+    for search, expected in ((None, expected_all), ("trotinette", expected_search)):
+        actual_ids: list[int] = []
+        for skip in range(0, len(expected) + 2, 2):
+            params: dict[str, int | str] = {"skip": skip, "limit": 2}
+            if search is not None:
+                params["q"] = search
+
+            response = anonymous_client.get("/items", params=params)
+
+            assert response.status_code == 200
+            actual_ids.extend(item["id"] for item in response.json())
+
+        expected_ids = [item.id for item in expected]
+        assert actual_ids == expected_ids
+        assert len(actual_ids) == len(set(actual_ids))
+
+
+def test_ac_02_3_offset_hors_plage_retourne_aucun_resultat(
+    db,
+    alice: User,
+    anonymous_client: TestClient,
+) -> None:
+    create_test_item(db, alice, "Premier")
+    create_test_item(db, alice, "Second")
+
+    response = anonymous_client.get(
+        "/items",
+        params={"skip": 20, "limit": 2},
+    )
+
+    assert response.status_code == 200
+    assert response.json() == []

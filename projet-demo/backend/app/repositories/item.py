@@ -1,5 +1,5 @@
 
-from sqlalchemy import select, or_
+from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
 from app.models.item import Item
 
@@ -20,15 +20,15 @@ class ItemRepository:
     ) -> list[Item]:
         stmt = select(Item).options(selectinload(Item.owner))
 
-        # Recherche dans le titre et la description
+        # Recherche littérale, partielle et insensible à la casse dans le titre
         if search:
-            pattern = f"%{search}%"
-            stmt = stmt.where(
-                or_(
-                    Item.titre.ilike(pattern),
-                    Item.description.ilike(pattern),
-                )
+            escaped_search = (
+                search.replace("\\", "\\\\")
+                .replace("%", "\\%")
+                .replace("_", "\\_")
             )
+            pattern = f"%{escaped_search}%"
+            stmt = stmt.where(Item.titre.ilike(pattern, escape="\\"))
 
         # Filtre de disponibilité
         if disponible is not None:
