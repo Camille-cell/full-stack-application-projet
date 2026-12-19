@@ -29,11 +29,25 @@
       {% endfor %}
     </tbody>
   </table>
+{% elif page_out_of_range %}
+  <p>Cette page ne contient aucune annonce.</p>
+  <p><a href="{{ first_page_url }}">Retour à la première page</a></p>
 {% else %}
   {% if recherche_active %}
     <p>Aucune annonce ne correspond à votre recherche.</p>
   {% else %}
     <p>Aucune annonce disponible pour le moment.</p>
   {% endif %}
+{% endif %}
+
+{% if has_previous or has_next %}
+  <nav aria-label="Pagination">
+    {% if has_previous %}
+      <a href="{{ previous_url }}">Précédente</a>
+    {% endif %}
+    {% if has_next %}
+      <a href="{{ next_url }}">Suivante</a>
+    {% endif %}
+  </nav>
 {% endif %}
 {% endblock %}

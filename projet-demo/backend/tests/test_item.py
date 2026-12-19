@@ -451,3 +451,53 @@ def test_ac_01_7_recherche_publique_identique_anonyme_connecte(
     assert authenticated.status_code == 200
     assert anonymous.json() == authenticated.json()
     assert [item["id"] for item in anonymous.json()] == [match.id]
+
+
+def test_ac_02_1_parcours_pages_sans_perte_ni_doublon(
+    db,
+    alice: User,
+    anonymous_client: TestClient,
+) -> None:
+    expected_all = [
+        create_test_item(db, alice, "Trotinette A"),
+        create_test_item(db, alice, "Vélo B"),
+        create_test_item(db, alice, "Trotinette C"),
+        create_test_item(db, alice, "Camion D"),
+        create_test_item(db, alice, "Trotinette E"),
+    ]
+    expected_search = [
+        item for item in expected_all if "trotinette" in item.titre.lower()
+    ]
+
+    for search, expected in ((None, expected_all), ("trotinette", expected_search)):
+        actual_ids: list[int] = []
+        for skip in range(0, len(expected) + 2, 2):
+            params: dict[str, int | str] = {"skip": skip, "limit": 2}
+            if search is not None:
+                params["q"] = search
+
+            response = anonymous_client.get("/items", params=params)
+
+            assert response.status_code == 200
+            actual_ids.extend(item["id"] for item in response.json())
+
+        expected_ids = [item.id for item in expected]
+        assert actual_ids == expected_ids
+        assert len(actual_ids) == len(set(actual_ids))
+
+
+def test_ac_02_3_offset_hors_plage_retourne_aucun_resultat(
+    db,
+    alice: User,
+    anonymous_client: TestClient,
+) -> None:
+    create_test_item(db, alice, "Premier")
+    create_test_item(db, alice, "Second")
+
+    response = anonymous_client.get(
+        "/items",
+        params={"skip": 20, "limit": 2},
+    )
+
+    assert response.status_code == 200
+    assert response.json() == []
