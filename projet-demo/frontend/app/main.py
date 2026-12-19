@@ -30,3 +30,10 @@ def api_error_page(request: Request, exc: ApiError) -> Response:
         response = RedirectResponse(cible, status_code=303)
         response.delete_cookie(COOKIE_JETON)
         return response
+
+    return templates.TemplateResponse(
+        request,
+        "erreur.html",
+        {"message": " ".join(exc.messages())},
+        status_code=exc.status_code,
+    )

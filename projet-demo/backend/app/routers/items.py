@@ -29,7 +29,7 @@ def list_items(
 ):
     service = ItemService(db)
 
-    return service.list_for_borrower(
+    return service.list(
         skip=skip,
         limit=limit,
         search=q,
