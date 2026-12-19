@@ -1,14 +1,12 @@
 # app/routers/items.py
-from fastapi import APIRouter, Request, Form, HTTPException
+from fastapi import APIRouter, Request, Form
 from fastapi.responses import HTMLResponse, RedirectResponse, Response
-from typing import Annotated
+from typing import Annotated, Any
 from datetime import date
 
 from app.api_client import ApiError
 from app.api_client import api_client
 from app.templating import templates
-from app.auth import Token
-
 from app.auth import COOKIE_JETON
 
 MESSAGES_RESERVATION = {
@@ -26,6 +24,56 @@ def valeurs_vides() -> dict:
         "tarif_jour": "",
         "disponible": False,
     }
+
+
+def item_detail_response(
+    request: Request,
+    item_id: int,
+    *,
+    erreurs: list[str] | None = None,
+    saisie: dict[str, Any] | None = None,
+    status_code: int = 200,
+) -> HTMLResponse:
+    item = api_client.get_item(item_id)
+    token = request.cookies.get(COOKIE_JETON)
+    current_user = api_client.get_current_user(token) if token else None
+    est_proprietaire = bool(
+        current_user and current_user["id"] == item["owner"]["id"]
+    )
+
+    reservations: list[dict[str, Any]] = []
+    reputation = None
+    if token and current_user:
+        if est_proprietaire:
+            reservations = api_client.list_active_item_reservations(
+                token=token,
+                item_id=item_id,
+            )
+        else:
+            reservations = api_client.list_reservations(
+                token=token,
+                item_id=item_id,
+            )
+        reputation = api_client.get_reputation(
+            token=token,
+            preteur_id=item["owner"]["id"],
+        )
+
+    return templates.TemplateResponse(
+        request,
+        "items/detail.html",
+        {
+            "item": item,
+            "utilisateur_connecte": current_user is not None,
+            "est_proprietaire": est_proprietaire,
+            "reservations": reservations,
+            "reputation": reputation,
+            "erreurs": erreurs or [],
+            "saisie": saisie or {},
+        },
+        status_code=status_code,
+    )
+
 
 @router.get("/items", response_class=HTMLResponse)
 def list_items_page(request: Request) -> HTMLResponse:
@@ -107,16 +155,7 @@ def create_item_page(
 
 @router.get("/items/{item_id}", response_class=HTMLResponse)
 def item_detail_page(request: Request, item_id: int) -> HTMLResponse:
-
-    item = api_client.get_item(item_id)
-    token = request.cookies.get(COOKIE_JETON)
-    reservations = []
-    if token:
-        reservations = api_client.list_reservations(
-            token=token,
-            item_id=item_id,
-        )
-    return templates.TemplateResponse(request, "items/detail.html", {"item": item, "reservations": reservations, "erreurs": [], "saisie": {}})
+    return item_detail_response(request, item_id)
 
 @router.post("/items/{item_id}/reservations")
 def reserver(
@@ -137,14 +176,13 @@ def reserver(
     except ApiError as exc:
         if exc.status_code not in MESSAGES_RESERVATION:
             raise  # 404, 503... : le gestionnaire global s'en charge
-        item = api_client.get_item(item_id)
-        return templates.TemplateResponse(
+        return item_detail_response(
             request,
-            "items/detail.html",
-            {
-                "item": item,
-                "erreur": MESSAGES_RESERVATION[exc.status_code],
-                "saisie": {"date_debut": date_debut, "date_fin": date_fin},
+            item_id,
+            erreurs=exc.messages(),
+            saisie={
+                "date_debut": date_debut.isoformat(),
+                "date_fin": date_fin.isoformat(),
             },
             status_code=exc.status_code,
         )

@@ -5,6 +5,7 @@ from sqlalchemy.orm import Session
 from app.db.session import get_db
 from app.api.deps import CurrentUser
 from app.schemas.reservation import (
+    ReservationBorrowerRead,
     ReservationCreate,
     ReservationRead,
     ReservationUpdate,
@@ -51,7 +52,7 @@ def create_reservation(
         get_service_error(exc)
 
 
-@router.get("", response_model=list[ReservationRead])
+@router.get("", response_model=list[ReservationBorrowerRead])
 def list_reservations(
     current_user: CurrentUser,
     item_id: int | None = Query(default=None, ge=1),
@@ -59,13 +60,19 @@ def list_reservations(
     limit: int = Query(default=20, ge=1, le=100),
     db: Session = Depends(get_db),
 ):
-    return ReservationService(db).list(
+    reservations = ReservationService(db).list_for_borrower_with_avis_status(
         borrower_id=current_user.id,
         item_id=item_id,
         skip=skip,
         limit=limit,
-        
     )
+    return [
+        ReservationBorrowerRead(
+            **ReservationRead.model_validate(reservation).model_dump(),
+            avis_depose=avis_depose,
+        )
+        for reservation, avis_depose in reservations
+    ]
 
 
 @router.get("/{reservation_id}", response_model=ReservationRead)
@@ -90,4 +97,19 @@ def cancel_reservation(
     try:
         return ReservationService(db).cancel(reservation_id, user_id=current_user.id)
     except (RessourceIntrouvable, ConflitReservation) as exc:
+        get_service_error(exc)
+
+
+@router.post("/{reservation_id}/cloturer", response_model=ReservationRead)
+def close_reservation(
+    reservation_id: int,
+    current_user: CurrentUser,
+    db: Session = Depends(get_db),
+):
+    try:
+        return ReservationService(db).close(
+            reservation_id=reservation_id,
+            user_id=current_user.id,
+        )
+    except (RessourceIntrouvable, ConflitReservation, AccesRefuse) as exc:
         get_service_error(exc)

@@ -14,7 +14,7 @@ class ReservationRepository:
     def get_by_id(self, reservation_id: int) -> Reservation | None:
         return self.db.get(Reservation, reservation_id)
 
-    def list(
+    def list_for_borrower(
         self,
         borrower_id : int,
         item_id: int | None = None,
@@ -29,6 +29,25 @@ class ReservationRepository:
 
         # Pagination
         stmt = stmt.order_by(Reservation.id).offset(skip).limit(limit)
+
+        return list(self.db.scalars(stmt).all())
+
+    def list_active_for_item(
+        self,
+        item_id: int,
+        skip: int = 0,
+        limit: int = 20,
+    ) -> list[Reservation]:
+        stmt = (
+            select(Reservation)
+            .where(
+                Reservation.item_id == item_id,
+                Reservation.statut == "active",
+            )
+            .order_by(Reservation.id)
+            .offset(skip)
+            .limit(limit)
+        )
 
         return list(self.db.scalars(stmt).all())
 

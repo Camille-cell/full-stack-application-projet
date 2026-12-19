@@ -1,5 +1,5 @@
 
-from datetime import date
+from datetime import date, datetime
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 from typing import Literal
@@ -26,6 +26,11 @@ class ReservationRead(BaseModel):
     date_debut: date
     date_fin: date
     statut: str
+    terminee_at: datetime | None
+
+
+class ReservationBorrowerRead(ReservationRead):
+    avis_depose: bool
 
 
 class ReservationUpdate(BaseModel):

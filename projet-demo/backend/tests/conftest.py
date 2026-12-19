@@ -23,7 +23,7 @@ test_engine = create_engine(
 )
 
 
-@pytest.fixture(scope="session", autouse=True)
+@pytest.fixture(scope="session")
 def prepare_test_database():
     """Crée les tables avant les tests."""
 

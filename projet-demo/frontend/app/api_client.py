@@ -73,7 +73,7 @@ class ApiClient:
         return self._send("GET", f"/items/{item_id}")
 
     def create_reservation(
-        self, token: str | None, item_id: int, date_debut: date, date_fin: date
+        self, token: str, item_id: int, date_debut: date, date_fin: date
     ) -> dict[str, Any]:
         return self._send(
             "POST",
@@ -118,7 +118,64 @@ class ApiClient:
             },
         )
 
-    def cancel_reservation(self, reservation_id: int) -> None:
-        self._send("PATCH", f"/reservations/{reservation_id}", json={"statut": "annulee"})
+    def get_current_user(self, token: str) -> dict[str, Any]:
+        return self._send("GET", "/auth/me", token=token)
+
+    def list_active_item_reservations(
+        self,
+        token: str,
+        item_id: int,
+        limit: int = 20,
+    ) -> list[dict[str, Any]]:
+        return self._send(
+            "GET",
+            f"/items/{item_id}/reservations/actives",
+            token=token,
+            params={"limit": limit},
+        )
+
+    def close_reservation(
+        self,
+        token: str,
+        reservation_id: int,
+    ) -> dict[str, Any]:
+        return self._send(
+            "POST",
+            f"/reservations/{reservation_id}/cloturer",
+            token=token,
+        )
+
+    def create_avis(
+        self,
+        token: str,
+        reservation_id: int,
+        note: int,
+        commentaire: str | None,
+    ) -> dict[str, Any]:
+        return self._send(
+            "POST",
+            f"/reservations/{reservation_id}/avis",
+            token=token,
+            json={"note": note, "commentaire": commentaire},
+        )
+
+    def get_reputation(
+        self,
+        token: str,
+        preteur_id: int,
+    ) -> dict[str, Any]:
+        return self._send(
+            "GET",
+            f"/users/{preteur_id}/avis",
+            token=token,
+        )
+
+    def cancel_reservation(self, token: str, reservation_id: int) -> None:
+        self._send(
+            "PATCH",
+            f"/reservations/{reservation_id}",
+            token=token,
+            json={"statut": "annulee"},
+        )
 
 api_client = ApiClient(base_url=os.environ["API_BASE_URL"])

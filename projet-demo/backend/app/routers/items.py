@@ -9,7 +9,9 @@ from fastapi.responses import JSONResponse
 from app.db.session import get_db
 from app.models.item import Item
 from app.schemas.item import ItemCreate, ItemRead, ItemUpdate
+from app.schemas.reservation import ReservationRead
 from app.services.item import ItemService
+from app.services.reservation import ReservationService
 from app.api.deps import CurrentUser
 
 router = APIRouter(prefix="/items", tags=["items"])
@@ -41,6 +43,25 @@ def get_item(
     db: DbSession = None,
 ):
     return ItemService(db).get(item_id)
+
+
+@router.get(
+    "/{item_id}/reservations/actives",
+    response_model=list[ReservationRead],
+)
+def list_active_item_reservations(
+    current_user: CurrentUser,
+    db: DbSession,
+    item_id: int = Path(ge=1),
+    skip: int = Query(default=0, ge=0),
+    limit: int = Query(default=20, ge=1, le=100),
+):
+    return ReservationService(db).list_active_for_item(
+        item_id=item_id,
+        owner_id=current_user.id,
+        skip=skip,
+        limit=limit,
+    )
 
 
 @router.post(

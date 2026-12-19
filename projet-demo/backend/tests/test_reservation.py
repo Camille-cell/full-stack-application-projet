@@ -1,5 +1,8 @@
 
+from datetime import date
+
 from fastapi.testclient import TestClient
+from app.models.reservation import Reservation
 
 
 def test_get_reservation(
@@ -88,6 +91,113 @@ def test_reserver_anonyme(
             "date_fin": "2027-02-15",
         },
     )
+    assert response.status_code == 401
+
+
+def test_ac_01_1_cloturer_active_par_proprietaire(
+    client_alice: TestClient,
+    reservation_active: dict,
+) -> None:
+    response = client_alice.post(
+        f"/reservations/{reservation_active['id']}/cloturer"
+    )
+
+    assert response.status_code == 200
+    assert response.json()["statut"] == "terminee"
+    assert response.json()["terminee_at"] is not None
+
+
+def test_ac_01_2_cloture_sans_authentification(
+    anonymous_client: TestClient,
+    reservation_active: dict,
+) -> None:
+    response = anonymous_client.post(
+        f"/reservations/{reservation_active['id']}/cloturer"
+    )
+
+    assert response.status_code == 401
+
+
+def test_ac_01_3_cloture_par_non_proprietaire_refusee(
+    client_charlie: TestClient,
+    reservation_active: dict,
+) -> None:
+    response = client_charlie.post(
+        f"/reservations/{reservation_active['id']}/cloturer"
+    )
+
+    assert response.status_code == 403
+
+
+def test_ac_01_4_cloture_reservation_absente(
+    client_alice: TestClient,
+) -> None:
+    response = client_alice.post("/reservations/999999/cloturer")
+
+    assert response.status_code == 404
+
+
+def test_ac_01_5_cloture_statut_non_actif_en_conflit(
+    client_alice: TestClient,
+    reservation_active: dict,
+    db,
+) -> None:
+    reservation = db.get(Reservation, reservation_active["id"])
+    reservation.statut = "annulee"
+    db.flush()
+
+    response = client_alice.post(
+        f"/reservations/{reservation_active['id']}/cloturer"
+    )
+
+    assert response.status_code == 409
+
+
+def test_liste_reservations_actives_proprietaire(
+    client_alice: TestClient,
+    reservation_active: dict,
+    db,
+) -> None:
+    db.add(
+        Reservation(
+            item_id=reservation_active["item_id"],
+            borrower_id=reservation_active["borrower_id"],
+            date_debut=date(2027, 2, 1),
+            date_fin=date(2027, 2, 5),
+            statut="annulee",
+        )
+    )
+    db.flush()
+
+    response = client_alice.get(
+        f"/items/{reservation_active['item_id']}/reservations/actives"
+    )
+
+    assert response.status_code == 200
+    assert [row["id"] for row in response.json()] == [
+        reservation_active["id"]
+    ]
+
+
+def test_liste_reservations_actives_refuse_autre_utilisateur(
+    client_charlie: TestClient,
+    reservation_active: dict,
+) -> None:
+    response = client_charlie.get(
+        f"/items/{reservation_active['item_id']}/reservations/actives"
+    )
+
+    assert response.status_code == 403
+
+
+def test_liste_reservations_actives_anonyme(
+    anonymous_client: TestClient,
+    reservation_active: dict,
+) -> None:
+    response = anonymous_client.get(
+        f"/items/{reservation_active['item_id']}/reservations/actives"
+    )
+
     assert response.status_code == 401
 
 
