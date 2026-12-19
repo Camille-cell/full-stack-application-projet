@@ -1,6 +1,6 @@
 # Plan d’implémentation — Avis sur les prêteurs
 
-**Statut : Vlaidée**  
+**Statut : Validé**  
 **Périmètre :** MVP — US-01, US-02 et US-03. Aucun fichier n’a été modifié; aucune migration ni aucun test n’a été exécuté.
 
 ## 1. Constat sur l’existant
