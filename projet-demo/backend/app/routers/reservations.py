@@ -59,7 +59,7 @@ def list_reservations(
     limit: int = Query(default=20, ge=1, le=100),
     db: Session = Depends(get_db),
 ):
-    return ReservationService(db).list(
+    return ReservationService(db).list_for_borrower(
         borrower_id=current_user.id,
         item_id=item_id,
         skip=skip,
@@ -90,4 +90,19 @@ def cancel_reservation(
     try:
         return ReservationService(db).cancel(reservation_id, user_id=current_user.id)
     except (RessourceIntrouvable, ConflitReservation) as exc:
+        get_service_error(exc)
+
+
+@router.post("/{reservation_id}/cloturer", response_model=ReservationRead)
+def close_reservation(
+    reservation_id: int,
+    current_user: CurrentUser,
+    db: Session = Depends(get_db),
+):
+    try:
+        return ReservationService(db).close(
+            reservation_id=reservation_id,
+            user_id=current_user.id,
+        )
+    except (RessourceIntrouvable, ConflitReservation, AccesRefuse) as exc:
         get_service_error(exc)

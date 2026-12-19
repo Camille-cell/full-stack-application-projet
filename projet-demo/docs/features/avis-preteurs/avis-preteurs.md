@@ -15,7 +15,7 @@ Le signal initial est une enquête où six utilisateurs sur dix disent hésiter 
 
 > Si les emprunteurs peuvent consulter les avis identifiables laissés par d’autres emprunteurs sur les prêteurs, alors ils auront davantage confiance et davantage de prêts seront réalisés.
 
-- **Métrique** : nombre de prêts effectivement réalisés puis clôturés (terminee) pendant les six mois suivant le lancement, comparé au nombre de prêts clôturés pendant les six mois précédents.
+- **Métrique** : nombre de prêts clôturés pendant les six mois suivant le lancement, comparé aux six mois précédents. La date réelle de clôture est enregistrée dans `terminee_at`; aucune date passée ne sera déduite de `date_fin`. Sans source historique fiable, la période précédant le lancement ne pourra pas être comparée et la mesure débutera à la mise en place de cet horodatage.
 
 ## 3. Les utilisateurs concernés
 
@@ -86,6 +86,9 @@ AC-02.7  Given une note qui n'est pas un entier compris entre 1 et 5
          ou un commentaire de plus de 50 mots
          When  l'emprunteur soumet son avis
          Then  l'entrée est refusée comme invalide avec le statut 422
+         Les mots sont les séquences non vides séparées par un ou plusieurs
+         caractères d'espacement, après retrait des espaces de début et de fin.
+         Un commentaire vide ou composé uniquement d'espaces est absent.
 
 AC-02.8  Given un utilisateur non connecté
          When  il tente de soumettre un avis
@@ -109,7 +112,7 @@ En tant qu’utilisateur connecté, je veux consulter les avis laissés par les 
 AC-03.1  Given un objet dont le prêteur a des avis et un utilisateur connecté
          When  l'utilisateur consulte la fiche de l'objet
          Then  il voit les avis sur le prêteur, les commentaires éventuels,
-               le display_name de chaque emprunteur
+               le nom affiché (`display_name`) de chaque emprunteur, sans adresse mail,
                le nombre d'avis et la note moyenne arrondie à un chiffre après la virgule
 
 AC-03.2  Given un utilisateur non connecté
@@ -142,16 +145,16 @@ AC-03.4  Given un prêteur qui n'existe pas
 
 | Couche | Impact |
 |---|---|
-| Base de données (tables, contraintes, migration) | Ajouter la persistance des avis, liés à une réservation et à leur auteur. Garantir au plus un avis par réservation et une note entière de 1 à 5. Une migration additive est à prévoir. Conserver les avis malgré la suppression de leur auteur, du prêteur, de l’objet ou de la réservation. Préserver aussi les informations d’identité affichées avec l’avis. |
+| Base de données (tables, contraintes, migration) | Ajouter la persistance des avis, liés à une réservation et à leur auteur. Garantir au plus un avis par réservation et une note entière de 1 à 5. Une migration additive est à prévoir. Conserver les avis malgré la suppression de leur auteur, du prêteur, de l’objet ou de la réservation. Copier le `display_name` de l’emprunteur dans un snapshot conservé avec l’avis; ne pas copier l’adresse mail. |
 | Modèle métier (règles, où elles sont vérifiées) | Ajouter la clôture réservée au propriétaire du matériel pour une réservation active. Vérifier qu’un avis est soumis par l’emprunteur concerné, après une réservation terminée et non annulée. |
 | API (routes, codes de statut) | Ajouter la clôture d’une réservation, le dépôt d’un avis et la consultation des avis et agrégats. Codes attendus selon les conventions du projet : 401, 403, 404, 409 et 422. |
 | Autorisation (qui a le droit de quoi) | Le propriétaire du matériel clôture la réservation. Seul l’emprunteur associé peut laisser un avis. Seuls les utilisateurs connectés peuvent consulter les avis. Les identités proviennent de l’utilisateur connecté et de la réservation, jamais du corps de la requête. |
 | Frontend (écrans, formulaires) | Ajouter la clôture d’une réservation pour son propriétaire, le formulaire d’avis après clôture, et l’affichage des avis et de l’agrégat. Afficher la réputation sur la fiche de l’objet.|
-| Prérequis absents de l’existant | Aucune route ne permet actuellement de clôturer une réservation. Le statut `terminee` est reconnu par le modèle, mais le schéma de mise à jour et la route existante ne permettent que l’annulation. Le modèle utilisateur actuel contient display_name, mais pas de champs distincts pour le nom et le prénom. Il faudra vérifier comment fournir ces deux informations|
+| Prérequis absents de l’existant | Le statut `terminee` existait sans route de clôture ni horodatage réel; l’étape 1 ajoute la clôture et `terminee_at`. L’identité affichée provient du `display_name` existant; aucun nom/prénom séparé ni adresse mail ne sont ajoutés à l’avis. |
 
 ### 6.2. Risques
 
-- **Sécurité** : les commentaires sont du contenu fourni par les utilisateurs et doivent être affichés sans exécuter de contenu actif. Les avis sont identifiables. L’absence de signalement et de modération est une limite acceptée du MVP. Le nom, le prénom seront visibles par tous les utilisateurs connectés. Leur conservation après suppression du compte doit être vérifiée au regard des règles applicables.
+- **Sécurité** : les commentaires sont du contenu fourni par les utilisateurs et doivent être affichés sans exécuter de contenu actif. Les avis sont identifiables. L’absence de signalement et de modération est une limite acceptée du MVP. Le `display_name` est visible par les utilisateurs connectés et son snapshot est conservé après suppression du compte; l’adresse mail n’est ni exposée dans l’avis ni copiée.
 - **Données existantes** : la persistance des avis est nouvelle. La conservation des avis doit être garantie même si des suppressions en cascade existent sur les données associées.
 - **Performance** : la réputation requiert le calcul d’une moyenne et d’un nombre d’avis. Le comportement des requêtes devra être vérifié si le volume d’avis augmente.
 
@@ -173,11 +176,11 @@ AC-03.4  Given un prêteur qui n'existe pas
 | Le prêteur peut-il répondre ? | Oui | Non | **Non** — seuls les avis rédigés par les emprunteurs sont affichés. |
 | Prévoir signalement et modération dans le MVP ? | Oui | Non | **Non** — signalement et modération sont hors périmètre pour le moment. |
 | Où afficher la réputation ? | Profil prêteur | Fiche de l’objet | **Fiche de l’objet** — décision donnée pour le cadrage.|
-| Quelles informations identifieront l’emprunteur ? |	Nom et prénom |	Nom, prénom ,  décision donnée pour le cadrage.|
-Quelle longueur maximale pour le commentaire ? |	50 mots	| Autre limite	50 mots maximum — décision donnée pour le cadrage.|
-|Comment afficher la moyenne ?	| Arrondi à l’unité	| Arrondi à un chiffre après la virgule	| Arrondi à un chiffre après la virgule — décision donnée pour le cadrage.|
-|Que deviennent les avis après suppression d’une entité liée ? |	Supprimés avec l’entité	Conservés	|Conservés, même après suppression du compte, du prêteur, de l’objet ou de la réservation — décision donnée pour le cadrage.|
-|Quelle période utiliser pour mesurer l’évolution ?	| Six mois |	Autre période	| Six mois après lancement, comparés aux six mois précédents — décision donnée pour le cadrage.|
+| Quelles informations identifieront l’emprunteur ? | Nom et prénom | Nom affiché | **Le `display_name` existant**, conservé dans un snapshot; l’adresse mail n’est pas copiée. |
+| Quelle longueur maximale pour le commentaire ? | 50 mots | Autre limite | **50 mots maximum**; chaque séquence non vide séparée par un ou plusieurs caractères d’espacement compte comme un mot, après retrait des espaces de bord. Un commentaire vide ou composé uniquement d’espaces est absent. |
+| Comment afficher la moyenne ? | Arrondi à l’unité | Arrondi à un chiffre après la virgule | **Arrondi à un chiffre après la virgule** — décision donnée pour le cadrage. |
+| Que deviennent les avis après suppression d’une entité liée ? | Supprimés avec l’entité | Conservés | **Conservés**, même après suppression du compte, du prêteur, de l’objet ou de la réservation; le snapshot `display_name` est gardé. |
+| Quelle période utiliser pour mesurer l’évolution ? | Six mois | Autre période | **Six mois après lancement, comparés aux six mois précédents**, si une source historique fiable permet de dater les clôtures passées. |
 
 ## 8. MVP et itérations suivantes
 
@@ -187,10 +190,9 @@ Quelle longueur maximale pour le commentaire ? |	50 mots	| Autre limite	50 mots 
 
 ## 9. Questions ouvertes
 
-- Comment obtenir le nom et le prénom, absents des champs actuels du modèle utilisateur ?
 - Comment garantir techniquement la conservation des avis et des informations d’identité malgré les suppressions d’entités liées ?
 - Comment consulter ou présenter les avis conservés si l’objet ou le prêteur n’est plus disponible ?
-- Vérifier l’impact sur la vie privée de l’affichage et de la conservation de l’adresse mail.
+- Vérifier l’impact sur la vie privée de l’affichage et de la conservation du `display_name`.
 - Vérifier la disponibilité des données nécessaires à la comparaison des deux périodes de six mois.
 ## 10. Checklist de validation de la fiche
 

@@ -31,7 +31,7 @@ class ItemService:
         search: str | None = None,
         disponible: bool | None = None,
     ) -> list[Item]:
-        return self.repository.list(
+        return self.repository.list_for_borrower(
             skip=skip,
             limit=limit,
             search=search,

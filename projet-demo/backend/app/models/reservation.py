@@ -1,18 +1,19 @@
-from datetime import date
+from datetime import date, datetime
 
 from sqlalchemy import (
     BigInteger,
     CheckConstraint,
     Date,
+    DateTime,
     ForeignKey,
     String,
+    func,
     text,
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
-from sqlalchemy.orm import relationship
-
 from app.models.base import Base
+
 
 class Reservation(Base):
     __tablename__ = "reservations"
@@ -60,6 +61,11 @@ class Reservation(Base):
         nullable=False,
         default="active",
         server_default=text("'active'"),
+    )
+
+    terminee_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True),
+        nullable=True,
     )
 
     item: Mapped["Item"] = relationship(
