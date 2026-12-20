@@ -18,11 +18,11 @@ branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 
 def upgrade() -> None:
-    op.drop_constraint(
-        "fk_avis_preteur_id",
-        "avis",
-        type_="foreignkey",
-    )
+    # La migration « create avis » ne crée plus de clé étrangère sur
+    # preteur_id (identifiant historique, volontairement sans FK).
+    # On supprime donc la contrainte seulement si elle existe, ce qui
+    # reste compatible avec d'anciennes bases où elle avait été créée.
+    op.execute("ALTER TABLE avis DROP CONSTRAINT IF EXISTS fk_avis_preteur_id")
     op.alter_column(
         "avis",
         "preteur_id",
