@@ -8,20 +8,24 @@
   <link rel="stylesheet" href="{{ url_for('static', path='style.css') }}">
 </head>
 <body>
-  <header>
-    <nav>
+  <a class="lien-evitement" href="#contenu">Aller au contenu</a>
+  <header class="entete-site">
+    <nav class="navigation-principale" aria-label="Navigation principale">
       <a href="/" class="logo">GearShare</a>
-      <a href="/items">Objets</a>
       {% if request.cookies.get("access_token") %}
-        <form method="post" action="/deconnexion">
+        <a href="/">Tableau de bord</a>
+        <a href="/mes-objets">Mes objets</a>
+        <a href="/items">Catalogue</a>
+        <form method="post" action="/deconnexion" class="form-deconnexion">
           <button type="submit">Se déconnecter</button>
         </form>
       {% else %}
+        <a href="/items">Objets</a>
         <a href="/connexion">Se connecter</a>
       {% endif %}
     </nav>
   </header>
-  <main>
+  <main id="contenu">
     {% block content %}{% endblock %}
   </main>
 </body>

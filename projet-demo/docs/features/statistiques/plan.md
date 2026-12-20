@@ -12,9 +12,11 @@
   - Affichage de **tous** les objets possédés sur le dashboard, avec titre, disponibilité et lien vers leur fiche.
   - Lien « Voir tous mes objets » vers une page complète filtrée par propriétaire.
   - Ordre des sections : statistiques, objets possédés, rappels existants.
+  - Graphique en barres instantané des quatre compteurs d’activité, fondé uniquement sur les valeurs renvoyées par l’API.
   - Gestion des erreurs par le mécanisme actuel, sans remplacer une donnée manquante par zéro.
-- **Hors plan** : graphiques, statistiques temporelles, historique après suppression, revenus, réputation et avis.
+- **Hors plan** : statistiques temporelles, historique après suppression, revenus, réputation et avis.
 - La clarification apportée pendant la préparation du plan retient l’affichage de tous les objets sur le dashboard. La fiche validée n’est pas modifiée.
+- Une demande d’amélioration visuelle postérieure ajoute le graphique instantané et l’harmonisation de l’interface. Cette évolution remplace le critère « sans graphique » pour le dashboard, sans introduire de série temporelle ni modifier les règles métier ou les données statistiques.
 
 ## 2. Décisions retenues
 
@@ -27,6 +29,8 @@
 - Trier les objets par `created_at DESC`, puis `id DESC` pour départager les dates identiques. Ne pas filtrer les objets selon `disponible`.
 - La réponse de dashboard utilise des champs d’objet minimaux (`id`, `titre`, `disponible`) : elle évite de charger des relations inutiles. Les requêtes pour la page complète ne doivent pas créer de N+1.
 - Les rappels continuent d’être chargés par leur appel existant. Une erreur pendant le chargement des statistiques, des objets ou des rappels remonte au handler global ; elle ne produit pas un dashboard présenté comme valide avec des zéros par défaut.
+- Le graphique est une représentation frontend des quatre compteurs existants : les valeurs affichées restent les valeurs API et seule la longueur des barres est normalisée visuellement. Utiliser HTML/CSS ou SVG natif, sans bibliothèque graphique ni nouvelle dépendance.
+- L’inventaire du dashboard reste complet et dans l’ordre `created_at DESC`, puis `id DESC` ; sa présentation met en valeur les éléments les plus récents sans supprimer les autres.
 
 ## 3. Étapes
 
@@ -122,19 +126,28 @@
 - **Objectif** : afficher les cinq indicateurs et l’inventaire avant les rappels existants.
 - **Fichiers touchés** :
   - `frontend/app/main.py`
+  - `frontend/app/static/style.css`
+  - `frontend/app/templates/base.html`
   - `frontend/app/templates/dashboard.html`
+  - `frontend/app/templates/erreur.html`
+  - `frontend/app/templates/items/list.html`
+  - `frontend/app/templates/items/mes.html`
+  - `frontend/app/templates/items/detail.html`
   - `frontend/tests/test_dashboard.py`
-  - `frontend/tests/conftest.py`
+  - `frontend/tests/test_items.py`
 - **Changements** :
   - Pour l’utilisateur connecté, récupérer les données de `GET /dashboard` et conserver l’appel existant aux rappels.
-  - Ajouter cinq cartes sous le titre du dashboard, sans graphique.
-  - Afficher tous les objets retournés avec leur titre, leur disponibilité et un lien vers leur fiche.
+  - Présenter les cinq cartes en grille : trois colonnes sur grand écran, deux sur tablette et une sur petit écran.
+  - Ajouter un graphique en barres accessible pour les emprunts/prêts actifs/terminés. Afficher les valeurs API exactes, y compris quatre zéros, sans données fictives ni dépendance graphique.
+  - Présenter tous les objets retournés en cartes, triés du plus récent au plus ancien, avec leur titre, leur disponibilité et un lien vers leur fiche.
   - Afficher un état vide si aucun objet n’est possédé ; laisser les compteurs valides à zéro si l’API les a effectivement retournés à zéro.
   - Ajouter le lien « Voir tous mes objets » vers `/mes-objets`.
   - Préserver la section de rappels et toutes ses actions, sous la section des objets. Ne pas masquer ni réinterpréter les rappels existants.
   - Si une récupération échoue, laisser le handler global afficher l’erreur ; ne pas rendre de compteurs ou de liste de substitution.
+  - Moderniser les styles communs : navigation, tableaux responsives, formulaires, boutons, alertes, focus clavier et états interactifs. Conserver les routes et les actions POST existantes.
+  - Garder le chargement CSS via le montage FastAPI `/static` existant ; aucune dépendance nouvelle.
 - **Tests à écrire ou modifier** :
-  - `test_ac_03_1_dashboard_affiche_cinq_cartes_sans_graphique`
+  - `test_ac_03_1_dashboard_affiche_cinq_cartes_et_graphique`
   - `test_ac_03_2_dashboard_affiche_zero_sans_activite`
   - `test_ac_02_2_dashboard_affiche_tous_les_objets_avec_liens_et_disponibilite`
   - `test_ac_02_3_dashboard_affiche_zero_et_message_sans_objet`
@@ -142,6 +155,7 @@
   - `test_ac_03_4_rappels_existants_conserves_apres_ajout_statistiques`
   - `test_ac_05_1_erreur_api_ne_devient_pas_des_statistiques_a_zero`
   - `test_ac_05_2_erreur_401_redirige_et_supprime_le_cookie`
+  - Couvrir les liens, disponibilités, l’état vide et le parcours paginé de `/mes-objets`.
 - **Critères couverts** : AC-02.2, AC-02.3, AC-03.1 à AC-03.4, AC-05.1 et AC-05.2.
 - **Dépendances** : étapes 2 et 3.
 - **Vérification** :
@@ -182,7 +196,7 @@
 | AC-02.1 | `test_ac_02_1_compte_objets_independant_de_la_disponibilite` | 1, 2 |
 | AC-02.2 | `test_ac_02_2_dashboard_et_liste_affichent_tous_les_objets` | 3, 4 |
 | AC-02.3 | `test_ac_02_3_dashboard_et_liste_affichent_etat_vide` | 3, 4 |
-| AC-03.1 | `test_ac_03_1_dashboard_affiche_cinq_cartes_sans_graphique` | 4 |
+| AC-03.1 | `test_ac_03_1_dashboard_affiche_cinq_cartes_et_graphique` | 4 |
 | AC-03.2 | `test_ac_03_2_dashboard_affiche_zero_sans_activite` | 4 |
 | AC-03.3 | `test_ac_03_3_dashboard_ordonnes_statistiques_objets_rappels` | 4 |
 | AC-03.4 | `test_ac_03_4_rappels_existants_conserves_apres_ajout_statistiques` | 4 |
@@ -206,11 +220,13 @@
 4. Créer des objets disponibles et indisponibles pour deux propriétaires. Vérifier que le dashboard affiche tous les objets du compte connecté, avec disponibilité et liens vers les bonnes fiches.
 5. Ouvrir « Voir tous mes objets », parcourir toutes les pages et vérifier que les objets d’un autre propriétaire n’apparaissent pas.
 6. Avec un compte sans réservation ni objet, vérifier les cinq zéros et le message d’inventaire vide.
-7. Vérifier l’ordre des sections : statistiques, objets possédés, rappels. Tester un rappel existant et son action de clôture.
-8. Simuler une erreur API et vérifier qu’elle affiche l’erreur globale, sans tableau de bord présenté comme valide avec des zéros. Vérifier le traitement existant du `401` et la suppression du cookie d’authentification.
+7. Vérifier que le graphique reprend les quatre compteurs réels et affiche quatre barres nulles sans activité.
+8. Vérifier l’ordre des sections : statistiques (cartes et graphique), objets possédés, rappels. Tester un rappel existant et son action de clôture.
+9. Vérifier l’affichage responsive sur grand écran, tablette et mobile, ainsi que les focus clavier et le défilement horizontal des tableaux.
+10. Simuler une erreur API et vérifier qu’elle affiche l’erreur globale, sans tableau de bord présenté comme valide avec des zéros. Vérifier le traitement existant du `401` et la suppression du cookie d’authentification.
 
 ---
 
-**Résumé des choix techniques** : agrégations SQL distinctes par rôle, identité issue de `CurrentUser`, inventaire complet trié par date de publication, routes personnelles protégées, aucune migration et conservation des rappels actuels.
+**Résumé des choix techniques** : agrégations SQL distinctes par rôle, identité issue de `CurrentUser`, inventaire complet trié par date de publication, graphique instantané frontend sans dépendance, styles CSS responsives, routes personnelles protégées, aucune migration et conservation des rappels actuels.
 
 **Point de vigilance** : l’affichage de tous les objets sur le dashboard remplace la limite de cinq mentionnée dans la demande initiale ; c’est la clarification la plus récente qui est retenue. Les tests devront vérifier l’inventaire complet, pas seulement un aperçu de cinq éléments.

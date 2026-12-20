@@ -6,7 +6,7 @@
 <h1>Tableau de bord</h1>
 
 {% if request.query_params.get("cloture") == "ok" %}
-  <p class="alerte alerte-succes">Le prêt est clôturé.</p>
+  <p class="alerte alerte-succes" role="status">Le prêt est clôturé.</p>
 {% endif %}
 
 <section aria-labelledby="statistiques-title">
@@ -14,40 +14,59 @@
   <div class="cartes-statistiques">
     <article class="carte-statistique">
       <h3>Emprunts actifs</h3>
-      <p>{{ dashboard.emprunts_actifs }}</p>
+      <p class="valeur-statistique">{{ dashboard.emprunts_actifs }}</p>
     </article>
     <article class="carte-statistique">
       <h3>Emprunts terminés</h3>
-      <p>{{ dashboard.emprunts_termines }}</p>
+      <p class="valeur-statistique">{{ dashboard.emprunts_termines }}</p>
     </article>
     <article class="carte-statistique">
       <h3>Prêts actifs</h3>
-      <p>{{ dashboard.prets_actifs }}</p>
+      <p class="valeur-statistique">{{ dashboard.prets_actifs }}</p>
     </article>
     <article class="carte-statistique">
       <h3>Prêts terminés</h3>
-      <p>{{ dashboard.prets_termines }}</p>
+      <p class="valeur-statistique">{{ dashboard.prets_termines }}</p>
     </article>
     <article class="carte-statistique">
       <h3>Objets possédés</h3>
-      <p>{{ dashboard.objets_possedes }}</p>
+      <p class="valeur-statistique">{{ dashboard.objets_possedes }}</p>
     </article>
   </div>
+
+  <figure class="graphique-activite" aria-labelledby="activite-title">
+    <figcaption id="activite-title">Emprunts et prêts par statut</figcaption>
+    <ul class="liste-barres-activite">
+      {% for activity in activity_chart %}
+        <li class="ligne-barre-activite barre-{{ activity.kind }}">
+          <div class="libelle-barre">
+            <span>{{ activity.label }}</span>
+            <strong>{{ activity.value }}</strong>
+          </div>
+          <div class="piste-barre" aria-hidden="true">
+            <span style="width: {{ activity.width_percent }}%"></span>
+          </div>
+        </li>
+      {% endfor %}
+    </ul>
+  </figure>
 </section>
 
 <section aria-labelledby="objets-title">
   <h2 id="objets-title">Mes objets possédés</h2>
   {% if dashboard.objets %}
-    <ul>
+    <ul class="liste-objets-recents">
       {% for item in dashboard.objets %}
-        <li>
-          <a href="/items/{{ item.id }}">{{ item.titre }}</a>
-          — {{ "Disponible" if item.disponible else "Indisponible" }}
+        <li class="carte-objet">
+          <h3><a href="/items/{{ item.id }}">{{ item.titre }}</a></h3>
+          <span class="badge-disponibilite {{ 'disponible' if item.disponible else 'indisponible' }}">
+            {{ "Disponible" if item.disponible else "Indisponible" }}
+          </span>
         </li>
       {% endfor %}
     </ul>
   {% else %}
-    <p>Vous ne possédez aucun objet pour le moment.</p>
+    <p class="etat-vide">Vous ne possédez aucun objet pour le moment.</p>
   {% endif %}
   <p><a href="/mes-objets">Voir tous mes objets</a></p>
 </section>

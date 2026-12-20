@@ -14,19 +14,19 @@
 </p>
 
 {% if request.query_params.get("reservation") == "ok" %}
-  <p class="alerte alerte-succes">
+  <p class="alerte alerte-succes" role="status">
     Votre réservation est enregistrée.
   </p>
 {% endif %}
 
 {% if request.query_params.get("cloture") == "ok" %}
-  <p class="alerte alerte-succes">
+  <p class="alerte alerte-succes" role="status">
     Le prêt est clôturé.
   </p>
 {% endif %}
 
 {% if request.query_params.get("annulation") == "ok" %}
-  <p class="alerte alerte-succes">
+  <p class="alerte alerte-succes" role="status">
     Votre réservation est annulée.
   </p>
 {% endif %}
@@ -48,93 +48,95 @@
 
 {% if utilisateur_connecte %}
   {% if reservations %}
-  <table>
-    <thead>
-      <tr>
-        <th>Début</th>
-        <th>Fin</th>
-        <th>Statut</th>
-        <th>Action</th>
-      </tr>
-    </thead>
-
-    <tbody>
-      {% for reservation in reservations %}
+  <div class="table-responsive" role="region" aria-label="Réservations de l'objet" tabindex="0">
+    <table>
+      <thead>
         <tr>
-          <td>{{ reservation.date_debut }}</td>
-          <td>{{ reservation.date_fin }}</td>
-          <td>{{ reservation.statut }}</td>
-          <td>
-            {% if est_proprietaire and reservation.statut == "active" %}
-              <form
-                method="post"
-                action="/reservations/{{ reservation.id }}/cloturer"
-              >
-                <input
-                  type="hidden"
-                  name="item_id"
-                  value="{{ item.id }}"
-                >
-                <input
-                  type="hidden"
-                  name="csrf_token"
-                  value="{{ csrf_token }}"
-                >
-                <button type="submit">Clôturer le prêt</button>
-              </form>
-            {% elif reservation.statut == "active" %}
-              <form
-                method="post"
-                action="/reservations/{{ reservation.id }}"
-              >
-                <input
-                  type="hidden"
-                  name="item_id"
-                  value="{{ item.id }}"
-                >
-                <button type="submit">Annuler</button>
-              </form>
-            {% elif reservation.statut == "terminee" and not est_proprietaire %}
-              {% if reservation.avis_depose %}
-                <p class="alerte alerte-succes">Votre avis est enregistré.</p>
-              {% else %}
+          <th>Début</th>
+          <th>Fin</th>
+          <th>Statut</th>
+          <th>Action</th>
+        </tr>
+      </thead>
+
+      <tbody>
+        {% for reservation in reservations %}
+          <tr>
+            <td>{{ reservation.date_debut }}</td>
+            <td>{{ reservation.date_fin }}</td>
+            <td>{{ reservation.statut }}</td>
+            <td>
+              {% if est_proprietaire and reservation.statut == "active" %}
                 <form
                   method="post"
-                  action="/reservations/{{ reservation.id }}/avis"
+                  action="/reservations/{{ reservation.id }}/cloturer"
                 >
                   <input
                     type="hidden"
                     name="item_id"
                     value="{{ item.id }}"
                   >
-                  <label for="note-{{ reservation.id }}">Votre note</label>
-                  <select
-                    id="note-{{ reservation.id }}"
-                    name="note"
-                    required
+                  <input
+                    type="hidden"
+                    name="csrf_token"
+                    value="{{ csrf_token }}"
                   >
-                    <option value="" disabled selected>Choisir une note</option>
-                    {% for note in range(1, 6) %}
-                      <option value="{{ note }}">{{ note }} / 5</option>
-                    {% endfor %}
-                  </select>
-                  <label for="commentaire-{{ reservation.id }}">
-                    Commentaire facultatif (50 mots maximum)
-                  </label>
-                  <textarea
-                    id="commentaire-{{ reservation.id }}"
-                    name="commentaire"
-                    rows="4"
-                  ></textarea>
-                  <button type="submit">Déposer mon avis</button>
+                  <button type="submit">Clôturer le prêt</button>
                 </form>
+              {% elif reservation.statut == "active" %}
+                <form
+                  method="post"
+                  action="/reservations/{{ reservation.id }}"
+                >
+                  <input
+                    type="hidden"
+                    name="item_id"
+                    value="{{ item.id }}"
+                  >
+                  <button type="submit">Annuler</button>
+                </form>
+              {% elif reservation.statut == "terminee" and not est_proprietaire %}
+                {% if reservation.avis_depose %}
+                  <p class="alerte alerte-succes" role="status">Votre avis est enregistré.</p>
+                {% else %}
+                  <form
+                    method="post"
+                    action="/reservations/{{ reservation.id }}/avis"
+                  >
+                    <input
+                      type="hidden"
+                      name="item_id"
+                      value="{{ item.id }}"
+                    >
+                    <label for="note-{{ reservation.id }}">Votre note</label>
+                    <select
+                      id="note-{{ reservation.id }}"
+                      name="note"
+                      required
+                    >
+                      <option value="" disabled selected>Choisir une note</option>
+                      {% for note in range(1, 6) %}
+                        <option value="{{ note }}">{{ note }} / 5</option>
+                      {% endfor %}
+                    </select>
+                    <label for="commentaire-{{ reservation.id }}">
+                      Commentaire facultatif (50 mots maximum)
+                    </label>
+                    <textarea
+                      id="commentaire-{{ reservation.id }}"
+                      name="commentaire"
+                      rows="4"
+                    ></textarea>
+                    <button type="submit">Déposer mon avis</button>
+                  </form>
+                {% endif %}
               {% endif %}
-            {% endif %}
-          </td>
-        </tr>
-      {% endfor %}
-    </tbody>
-  </table>
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
   {% elif est_proprietaire %}
     <p>Aucune réservation active pour cet objet.</p>
   {% else %}

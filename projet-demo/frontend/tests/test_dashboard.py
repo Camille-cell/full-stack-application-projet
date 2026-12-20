@@ -292,7 +292,7 @@ def test_catalogue_reste_accessible_depuis_dashboard(
     assert "Vélo public" in response.text
 
 
-def test_ac_03_1_dashboard_affiche_cinq_cartes_sans_graphique(
+def test_ac_03_1_dashboard_affiche_cinq_cartes_et_graphique(
     client: TestClient,
     monkeypatch: pytest.MonkeyPatch,
     mock_list_reservation_reminders,
@@ -320,7 +320,12 @@ def test_ac_03_1_dashboard_affiche_cinq_cartes_sans_graphique(
     assert "Prêts actifs" in response.text
     assert "Prêts terminés" in response.text
     assert "Objets possédés" in response.text
-    assert "<canvas" not in response.text
+    assert '<figure class="graphique-activite"' in response.text
+    assert response.text.count("class=\"ligne-barre-activite") == 4
+    assert 'style="width: 40.0%"' in response.text
+    assert 'style="width: 60.0%"' in response.text
+    assert 'style="width: 80.0%"' in response.text
+    assert 'style="width: 100.0%"' in response.text
 
 
 def test_ac_03_2_dashboard_affiche_zero_sans_activite(
@@ -333,7 +338,8 @@ def test_ac_03_2_dashboard_affiche_zero_sans_activite(
     response = client.get("/")
 
     assert response.status_code == 200
-    assert response.text.count("<p>0</p>") == 5
+    assert response.text.count('class="valeur-statistique">0</p>') == 5
+    assert response.text.count('style="width: 0%"') == 4
 
 
 def test_ac_02_2_dashboard_affiche_tous_les_objets_avec_liens_et_disponibilite(

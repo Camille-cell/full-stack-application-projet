@@ -15,20 +15,22 @@
 </form>
 
 {% if items %}
-  <table>
-    <thead>
-      <tr><th>Objet</th><th>Tarif / jour</th><th>Statut</th></tr>
-    </thead>
-    <tbody>
-      {% for item in items %}
-        <tr>
-          <td><a href="/items/{{ item.id }}">{{ item.titre }}</a></td>
-          <td>{{ item.tarif_jour }} €</td>
-          <td>{{ "Disponible" if item.disponible else "Indisponible" }}</td>
-        </tr>
-      {% endfor %}
-    </tbody>
-  </table>
+  <div class="table-responsive" role="region" aria-label="Liste des objets" tabindex="0">
+    <table>
+      <thead>
+        <tr><th>Objet</th><th>Tarif / jour</th><th>Statut</th></tr>
+      </thead>
+      <tbody>
+        {% for item in items %}
+          <tr>
+            <td><a href="/items/{{ item.id }}">{{ item.titre }}</a></td>
+            <td>{{ item.tarif_jour }} €</td>
+            <td>{{ "Disponible" if item.disponible else "Indisponible" }}</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
 {% elif page_out_of_range %}
   <p>Cette page ne contient aucune annonce.</p>
   <p><a href="{{ first_page_url }}">Retour à la première page</a></p>
