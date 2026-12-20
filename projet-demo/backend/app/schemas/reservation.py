@@ -33,5 +33,18 @@ class ReservationBorrowerRead(ReservationRead):
     avis_depose: bool
 
 
+class ReservationReminderRead(BaseModel):
+    id: int
+    item_id: int
+    item_titre: str
+    date_debut: date
+    date_fin: date
+    jours_avant_debut: int | None
+    jours_avant_fin: int | None
+    a_cloturer: bool
+    peut_cloturer: bool
+    emprunteur_nom_affiche: str | None
+
+
 class ReservationUpdate(BaseModel):
     statut: Literal["annulee"]

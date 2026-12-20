@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+
+{% block title %}Tableau de bord — GearShare{% endblock %}
+
+{% block content %}
+<h1>Tableau de bord</h1>
+
+{% if request.query_params.get("cloture") == "ok" %}
+  <p class="alerte alerte-succes">Le prêt est clôturé.</p>
+{% endif %}
+
+{% if rappels %}
+  <section aria-labelledby="rappels-title">
+    <h2 id="rappels-title">Rappels de réservation</h2>
+    {% for rappel in rappels %}
+      <article>
+        <h3>
+          <a href="/items/{{ rappel.item_id }}">{{ rappel.item_titre }}</a>
+        </h3>
+        <p>Du {{ rappel.date_debut }} au {{ rappel.date_fin }}</p>
+
+        {% if rappel.jours_avant_debut is not none %}
+          {% if rappel.jours_avant_debut == 0 %}
+            <p>Commence aujourd'hui.</p>
+          {% else %}
+            <p>Commence dans {{ rappel.jours_avant_debut }} {{ "jour" if rappel.jours_avant_debut == 1 else "jours" }}.</p>
+          {% endif %}
+        {% endif %}
+
+        {% if rappel.a_cloturer %}
+          <p>À clôturer.</p>
+        {% elif rappel.jours_avant_fin is not none %}
+          {% if rappel.jours_avant_fin == 0 %}
+            <p>Se termine aujourd'hui.</p>
+          {% else %}
+            <p>Se termine dans {{ rappel.jours_avant_fin }} {{ "jour" if rappel.jours_avant_fin == 1 else "jours" }}.</p>
+          {% endif %}
+        {% endif %}
+
+        {% if rappel.emprunteur_nom_affiche %}
+          <p>Emprunteur : {{ rappel.emprunteur_nom_affiche }}</p>
+        {% endif %}
+
+        {% if rappel.peut_cloturer %}
+          <form
+            method="post"
+            action="/dashboard/reservations/{{ rappel.id }}/cloturer"
+          >
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <button type="submit">Clôturer</button>
+          </form>
+        {% endif %}
+      </article>
+    {% endfor %}
+  </section>
+{% endif %}
+{% endblock %}

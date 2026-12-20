@@ -127,6 +127,16 @@ class ApiClient:
             },
         )
 
+    def list_reservation_reminders(
+        self,
+        token: str,
+    ) -> list[dict[str, Any]]:
+        return self._send(
+            "GET",
+            "/reservations/rappels",
+            token=token,
+        )
+
     def get_current_user(self, token: str) -> dict[str, Any]:
         return self._send("GET", "/auth/me", token=token)
 

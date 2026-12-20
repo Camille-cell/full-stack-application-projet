@@ -1,6 +1,11 @@
 from html.parser import HTMLParser
 
+import pytest
 from fastapi.testclient import TestClient
+
+from app.auth import csrf_token_for
+from app.routers import items as items_router
+from app.routers import reservations as reservations_router
 
 
 class LinkParser(HTMLParser):
@@ -136,3 +141,109 @@ def test_derniere_page_ne_propose_pas_de_suivante(
     assert "Suivante" not in links
     assert links["Précédente"] == "/items?page=2&q=v%C3%A9lo"
     assert calls == [(21, 40, "vélo")]
+
+
+def test_cloture_fiche_objet_avec_jeton_csrf_valide(
+    client: TestClient,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    token = "jeton-de-session"
+    appels: list[tuple[str, int]] = []
+
+    monkeypatch.setattr(
+        items_router.api_client,
+        "get_item",
+        lambda item_id: {
+            "id": 34,
+            "titre": "Vélo",
+            "description": None,
+            "tarif_jour": 10,
+            "disponible": True,
+            "owner": {"id": 1},
+        },
+    )
+    monkeypatch.setattr(
+        items_router.api_client,
+        "get_current_user",
+        lambda access_token: {"id": 1},
+    )
+    monkeypatch.setattr(
+        items_router.api_client,
+        "list_active_item_reservations",
+        lambda token, item_id: [
+            {
+                "id": 12,
+                "date_debut": "2027-01-10",
+                "date_fin": "2027-01-15",
+                "statut": "active",
+            }
+        ],
+    )
+    monkeypatch.setattr(
+        items_router.api_client,
+        "get_reputation",
+        lambda token, preteur_id: {
+            "nombre_avis": 0,
+            "moyenne": None,
+            "avis": [],
+        },
+    )
+
+    def close_reservation(access_token: str, reservation_id: int) -> dict:
+        appels.append((access_token, reservation_id))
+        return {}
+
+    monkeypatch.setattr(
+        reservations_router.api_client,
+        "close_reservation",
+        close_reservation,
+    )
+    client.cookies.set("access_token", token)
+
+    detail = client.get("/items/34")
+    response = client.post(
+        "/reservations/12/cloturer",
+        data={
+            "item_id": "34",
+            "csrf_token": csrf_token_for(token),
+        },
+        follow_redirects=False,
+    )
+
+    assert detail.status_code == 200
+    assert 'name="csrf_token"' in detail.text
+    assert response.status_code == 303
+    assert response.headers["location"] == "/items/34?cloture=ok"
+    assert appels == [(token, 12)]
+
+
+@pytest.mark.parametrize(
+    "submitted_token",
+    [None, "jeton-invalide", csrf_token_for("autre-session")],
+    ids=["absent", "invalide", "incoherent"],
+)
+def test_cloture_fiche_objet_refuse_jeton_csrf_absent_ou_invalide(
+    client: TestClient,
+    monkeypatch: pytest.MonkeyPatch,
+    submitted_token: str | None,
+) -> None:
+    appels: list[tuple[str, int]] = []
+
+    def close_reservation(access_token: str, reservation_id: int) -> dict:
+        appels.append((access_token, reservation_id))
+        return {}
+
+    monkeypatch.setattr(
+        reservations_router.api_client,
+        "close_reservation",
+        close_reservation,
+    )
+    client.cookies.set("access_token", "jeton-de-session")
+    data = {"item_id": "34"}
+    if submitted_token is not None:
+        data["csrf_token"] = submitted_token
+
+    response = client.post("/reservations/12/cloturer", data=data)
+
+    assert response.status_code == 403
+    assert appels == []

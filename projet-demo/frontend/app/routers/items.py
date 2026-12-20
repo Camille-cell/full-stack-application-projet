@@ -8,7 +8,7 @@ from urllib.parse import urlencode
 from app.api_client import ApiError
 from app.api_client import api_client
 from app.templating import templates
-from app.auth import COOKIE_JETON
+from app.auth import COOKIE_JETON, csrf_token_for
 
 MESSAGES_RESERVATION = {
     409: "Ce créneau n'est pas disponible.",
@@ -71,6 +71,7 @@ def item_detail_response(
             "reputation": reputation,
             "erreurs": erreurs or [],
             "saisie": saisie or {},
+            "csrf_token": csrf_token_for(token) if token else None,
         },
         status_code=status_code,
     )

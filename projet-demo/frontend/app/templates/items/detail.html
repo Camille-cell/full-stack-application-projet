@@ -75,6 +75,11 @@
                   name="item_id"
                   value="{{ item.id }}"
                 >
+                <input
+                  type="hidden"
+                  name="csrf_token"
+                  value="{{ csrf_token }}"
+                >
                 <button type="submit">Clôturer le prêt</button>
               </form>
             {% elif reservation.statut == "active" %}

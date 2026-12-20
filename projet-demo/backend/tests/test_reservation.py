@@ -2,6 +2,9 @@
 from datetime import date
 
 from fastapi.testclient import TestClient
+import pytest
+
+import app.services.reservation as reservation_service
 from app.models.reservation import Reservation
 
 
@@ -94,10 +97,16 @@ def test_reserver_anonyme(
     assert response.status_code == 401
 
 
-def test_ac_01_1_cloturer_active_par_proprietaire(
+def test_ac_02_3_cloturer_pret_echu_par_preteur(
     client_alice: TestClient,
     reservation_active: dict,
+    monkeypatch,
 ) -> None:
+    monkeypatch.setattr(
+        reservation_service,
+        "business_today",
+        lambda: date(2027, 1, 16),
+    )
     response = client_alice.post(
         f"/reservations/{reservation_active['id']}/cloturer"
     )
@@ -105,6 +114,49 @@ def test_ac_01_1_cloturer_active_par_proprietaire(
     assert response.status_code == 200
     assert response.json()["statut"] == "terminee"
     assert response.json()["terminee_at"] is not None
+
+
+def test_ac_02_3_deuxieme_cloture_refusee(
+    client_alice: TestClient,
+    reservation_active: dict,
+    monkeypatch,
+) -> None:
+    monkeypatch.setattr(
+        reservation_service,
+        "business_today",
+        lambda: date(2027, 1, 16),
+    )
+    url = f"/reservations/{reservation_active['id']}/cloturer"
+
+    first_response = client_alice.post(url)
+    second_response = client_alice.post(url)
+
+    assert first_response.status_code == 200
+    assert second_response.status_code == 409
+
+
+@pytest.mark.parametrize(
+    "reference_date",
+    [date(2027, 1, 15), date(2027, 1, 14)],
+    ids=["fin-aujourdhui", "fin-future"],
+)
+def test_ac_02_4_cloture_refusee_fin_aujourdhui_ou_future(
+    client_alice: TestClient,
+    reservation_active: dict,
+    monkeypatch,
+    reference_date: date,
+) -> None:
+    monkeypatch.setattr(
+        reservation_service,
+        "business_today",
+        lambda: reference_date,
+    )
+
+    response = client_alice.post(
+        f"/reservations/{reservation_active['id']}/cloturer"
+    )
+
+    assert response.status_code == 409
 
 
 def test_ac_01_2_cloture_sans_authentification(
@@ -118,7 +170,18 @@ def test_ac_01_2_cloture_sans_authentification(
     assert response.status_code == 401
 
 
-def test_ac_01_3_cloture_par_non_proprietaire_refusee(
+def test_ac_02_5_cloture_refusee_a_emprunteur(
+    client_bob: TestClient,
+    reservation_active: dict,
+) -> None:
+    response = client_bob.post(
+        f"/reservations/{reservation_active['id']}/cloturer"
+    )
+
+    assert response.status_code == 403
+
+
+def test_ac_02_6_cloture_refusee_a_tiers(
     client_charlie: TestClient,
     reservation_active: dict,
 ) -> None:
@@ -129,7 +192,7 @@ def test_ac_01_3_cloture_par_non_proprietaire_refusee(
     assert response.status_code == 403
 
 
-def test_ac_01_4_cloture_reservation_absente(
+def test_ac_03_4_cloture_reservation_absente(
     client_alice: TestClient,
 ) -> None:
     response = client_alice.post("/reservations/999999/cloturer")
@@ -137,7 +200,7 @@ def test_ac_01_4_cloture_reservation_absente(
     assert response.status_code == 404
 
 
-def test_ac_01_5_cloture_statut_non_actif_en_conflit(
+def test_ac_03_5_cloture_reservation_inactive(
     client_alice: TestClient,
     reservation_active: dict,
     db,

@@ -8,6 +8,7 @@ from app.models.avis import Avis
 from app.models.reservation import Reservation
 from app.models.user import User
 from app.repositories.avis import AvisRepository
+import app.services.reservation as reservation_service
 
 
 def _set_reservation_status(
@@ -306,7 +307,13 @@ def test_ac_03_1_reputation_identite_nombre_commentaire_et_moyenne_une_decimale(
     reservation_active: dict,
     item_velo: dict,
     alice: User,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    monkeypatch.setattr(
+        reservation_service,
+        "business_today",
+        lambda: date(2027, 3, 16),
+    )
     seconde = client_charlie.post(
         "/reservations",
         json={
@@ -378,7 +385,13 @@ def test_liste_reservations_indique_si_avis_depose(
     client_bob: TestClient,
     client_charlie: TestClient,
     reservation_active: dict,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    monkeypatch.setattr(
+        reservation_service,
+        "business_today",
+        lambda: date(2027, 1, 16),
+    )
     cloture = client_alice.post(
         f"/reservations/{reservation_active['id']}/cloturer"
     )
