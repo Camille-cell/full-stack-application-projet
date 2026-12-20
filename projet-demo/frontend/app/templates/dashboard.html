@@ -9,6 +9,49 @@
   <p class="alerte alerte-succes">Le prêt est clôturé.</p>
 {% endif %}
 
+<section aria-labelledby="statistiques-title">
+  <h2 id="statistiques-title">Statistiques</h2>
+  <div class="cartes-statistiques">
+    <article class="carte-statistique">
+      <h3>Emprunts actifs</h3>
+      <p>{{ dashboard.emprunts_actifs }}</p>
+    </article>
+    <article class="carte-statistique">
+      <h3>Emprunts terminés</h3>
+      <p>{{ dashboard.emprunts_termines }}</p>
+    </article>
+    <article class="carte-statistique">
+      <h3>Prêts actifs</h3>
+      <p>{{ dashboard.prets_actifs }}</p>
+    </article>
+    <article class="carte-statistique">
+      <h3>Prêts terminés</h3>
+      <p>{{ dashboard.prets_termines }}</p>
+    </article>
+    <article class="carte-statistique">
+      <h3>Objets possédés</h3>
+      <p>{{ dashboard.objets_possedes }}</p>
+    </article>
+  </div>
+</section>
+
+<section aria-labelledby="objets-title">
+  <h2 id="objets-title">Mes objets possédés</h2>
+  {% if dashboard.objets %}
+    <ul>
+      {% for item in dashboard.objets %}
+        <li>
+          <a href="/items/{{ item.id }}">{{ item.titre }}</a>
+          — {{ "Disponible" if item.disponible else "Indisponible" }}
+        </li>
+      {% endfor %}
+    </ul>
+  {% else %}
+    <p>Vous ne possédez aucun objet pour le moment.</p>
+  {% endif %}
+  <p><a href="/mes-objets">Voir tous mes objets</a></p>
+</section>
+
 {% if rappels %}
   <section aria-labelledby="rappels-title">
     <h2 id="rappels-title">Rappels de réservation</h2>

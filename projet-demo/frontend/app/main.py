@@ -22,11 +22,13 @@ def home(request: Request) -> Response:
     if not token:
         return RedirectResponse(url="/items", status_code=307)
 
+    dashboard = api_client.get_dashboard(token)
     reminders = api_client.list_reservation_reminders(token)
     return templates.TemplateResponse(
         request,
         "dashboard.html",
         {
+            "dashboard": dashboard,
             "rappels": reminders,
             "csrf_token": csrf_token_for(token),
         },

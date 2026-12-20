@@ -5,7 +5,30 @@ from fastapi.testclient import TestClient
 
 from app.api_client import ApiError
 from app.auth import csrf_token_for
+from app.main import api_client
 from app.routers import reservations as reservations_router
+
+
+def _dashboard(**overrides: Any) -> dict[str, Any]:
+    dashboard: dict[str, Any] = {
+        "emprunts_actifs": 0,
+        "emprunts_termines": 0,
+        "prets_actifs": 0,
+        "prets_termines": 0,
+        "objets_possedes": 0,
+        "objets": [],
+    }
+    dashboard.update(overrides)
+    return dashboard
+
+
+@pytest.fixture(autouse=True)
+def mock_dashboard(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(
+        api_client,
+        "get_dashboard",
+        lambda token: _dashboard(),
+    )
 
 
 def _rappel(**overrides: Any) -> dict[str, Any]:
@@ -267,3 +290,180 @@ def test_catalogue_reste_accessible_depuis_dashboard(
 
     assert response.status_code == 200
     assert "Vélo public" in response.text
+
+
+def test_ac_03_1_dashboard_affiche_cinq_cartes_sans_graphique(
+    client: TestClient,
+    monkeypatch: pytest.MonkeyPatch,
+    mock_list_reservation_reminders,
+) -> None:
+    monkeypatch.setattr(
+        api_client,
+        "get_dashboard",
+        lambda token: _dashboard(
+            emprunts_actifs=2,
+            emprunts_termines=3,
+            prets_actifs=4,
+            prets_termines=5,
+            objets_possedes=6,
+        ),
+    )
+    mock_list_reservation_reminders([])
+    _connecter(client)
+
+    response = client.get("/")
+
+    assert response.status_code == 200
+    assert response.text.count('class="carte-statistique"') == 5
+    assert "Emprunts actifs" in response.text
+    assert "Emprunts terminés" in response.text
+    assert "Prêts actifs" in response.text
+    assert "Prêts terminés" in response.text
+    assert "Objets possédés" in response.text
+    assert "<canvas" not in response.text
+
+
+def test_ac_03_2_dashboard_affiche_zero_sans_activite(
+    client: TestClient,
+    mock_list_reservation_reminders,
+) -> None:
+    mock_list_reservation_reminders([])
+    _connecter(client)
+
+    response = client.get("/")
+
+    assert response.status_code == 200
+    assert response.text.count("<p>0</p>") == 5
+
+
+def test_ac_02_2_dashboard_affiche_tous_les_objets_avec_liens_et_disponibilite(
+    client: TestClient,
+    monkeypatch: pytest.MonkeyPatch,
+    mock_list_reservation_reminders,
+) -> None:
+    owned_items = [
+        {"id": 12, "titre": "Vélo", "disponible": True},
+        {"id": 13, "titre": "Perceuse", "disponible": False},
+    ]
+    monkeypatch.setattr(
+        api_client,
+        "get_dashboard",
+        lambda token: _dashboard(
+            objets_possedes=len(owned_items),
+            objets=owned_items,
+        ),
+    )
+    mock_list_reservation_reminders([])
+    _connecter(client)
+
+    response = client.get("/")
+
+    assert response.status_code == 200
+    assert "Vélo" in response.text
+    assert "Perceuse" in response.text
+    assert 'href="/items/12"' in response.text
+    assert 'href="/items/13"' in response.text
+    assert "Disponible" in response.text
+    assert "Indisponible" in response.text
+
+
+def test_ac_02_3_dashboard_affiche_zero_et_message_sans_objet(
+    client: TestClient,
+    mock_list_reservation_reminders,
+) -> None:
+    mock_list_reservation_reminders([])
+    _connecter(client)
+
+    response = client.get("/")
+
+    assert response.status_code == 200
+    assert "Objets possédés" in response.text
+    assert "Vous ne possédez aucun objet pour le moment." in response.text
+    assert 'href="/mes-objets"' in response.text
+
+
+def test_ac_03_3_dashboard_ordonne_statistiques_objets_rappels(
+    client: TestClient,
+    monkeypatch: pytest.MonkeyPatch,
+    mock_list_reservation_reminders,
+) -> None:
+    monkeypatch.setattr(
+        api_client,
+        "get_dashboard",
+        lambda token: _dashboard(
+            objets_possedes=1,
+            objets=[{"id": 12, "titre": "Vélo", "disponible": True}],
+        ),
+    )
+    mock_list_reservation_reminders([_rappel()])
+    _connecter(client)
+
+    response = client.get("/")
+
+    assert response.status_code == 200
+    positions = [
+        response.text.index('id="statistiques-title"'),
+        response.text.index('id="objets-title"'),
+        response.text.index('id="rappels-title"'),
+    ]
+    assert positions == sorted(positions)
+
+
+def test_ac_03_4_rappels_existants_et_action_conserves(
+    client: TestClient,
+    mock_list_reservation_reminders,
+) -> None:
+    mock_list_reservation_reminders(
+        [
+            _rappel(
+                a_cloturer=True,
+                peut_cloturer=True,
+                emprunteur_nom_affiche="Bob",
+            )
+        ]
+    )
+    _connecter(client)
+
+    response = client.get("/")
+
+    assert response.status_code == 200
+    assert "Rappels de réservation" in response.text
+    assert "À clôturer." in response.text
+    assert "Emprunteur : Bob" in response.text
+    assert 'action="/dashboard/reservations/12/cloturer"' in response.text
+
+
+def test_ac_05_1_erreur_api_ne_devient_pas_des_statistiques_a_zero(
+    client: TestClient,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def fail_dashboard(token: str) -> dict[str, Any]:
+        raise ApiError(503, "API indisponible.")
+
+    monkeypatch.setattr(api_client, "get_dashboard", fail_dashboard)
+    _connecter(client)
+
+    response = client.get("/")
+
+    assert response.status_code == 503
+    assert "API indisponible." in response.text
+    assert "carte-statistique" not in response.text
+
+
+def test_ac_05_2_erreur_401_redirige_et_supprime_le_cookie(
+    client: TestClient,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def unauthorized_dashboard(token: str) -> dict[str, Any]:
+        raise ApiError(401, "Authentification invalide.")
+
+    monkeypatch.setattr(api_client, "get_dashboard", unauthorized_dashboard)
+    _connecter(client)
+
+    response = client.get("/", follow_redirects=False)
+    set_cookie = response.headers["set-cookie"]
+
+    assert response.status_code == 303
+    assert response.headers["location"] == "/connexion?suivant=%2F"
+    assert "access_token" in set_cookie
+    assert "Max-Age=0" in set_cookie
