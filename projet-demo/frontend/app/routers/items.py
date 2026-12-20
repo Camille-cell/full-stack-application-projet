@@ -117,6 +117,53 @@ def list_items_page(
         },
     )
 
+
+@router.get(
+    "/mes-objets",
+    response_class=HTMLResponse,
+    response_model=None,
+)
+def mes_objets_page(
+    request: Request,
+    page: int = Query(default=1, ge=1),
+) -> HTMLResponse | RedirectResponse:
+    token = request.cookies.get(COOKIE_JETON)
+    if not token:
+        return RedirectResponse(
+            "/connexion?suivant=/mes-objets",
+            status_code=303,
+        )
+
+    items = api_client.list_my_items(
+        token=token,
+        limit=21,
+        skip=(page - 1) * 20,
+    )
+    has_next = len(items) > 20
+    displayed_items = items[:20]
+    page_out_of_range = page > 1 and not displayed_items
+
+    def page_url(target_page: int) -> str:
+        return f"/mes-objets?page={target_page}"
+
+    has_previous = page > 1 and not page_out_of_range
+
+    return templates.TemplateResponse(
+        request,
+        "items/mes.html",
+        {
+            "items": displayed_items,
+            "page": page,
+            "has_previous": has_previous,
+            "has_next": has_next,
+            "previous_url": page_url(page - 1) if has_previous else None,
+            "next_url": page_url(page + 1) if has_next else None,
+            "page_out_of_range": page_out_of_range,
+            "first_page_url": page_url(1) if page_out_of_range else None,
+        },
+    )
+
+
 @router.get("/items/new", response_class=HTMLResponse)
 def new_item_page(request: Request) -> HTMLResponse:
     return templates.TemplateResponse(

@@ -501,3 +501,51 @@ def test_ac_02_3_offset_hors_plage_retourne_aucun_resultat(
 
     assert response.status_code == 200
     assert response.json() == []
+
+
+def test_ac_04_2_mes_objets_refuse_les_requetes_anonymes(
+    anonymous_client: TestClient,
+) -> None:
+    response = anonymous_client.get("/items/mes")
+
+    assert response.status_code == 401
+
+
+def test_ac_04_3_mes_objets_filtre_le_proprietaire_et_pagine(
+    db,
+    alice: User,
+    bob: User,
+    client_alice: TestClient,
+) -> None:
+    first = create_test_item(db, alice, "Premier objet")
+    first.disponible = False
+    second = create_test_item(db, alice, "Second objet")
+    create_test_item(db, bob, "Objet de Bob")
+
+    first_page = client_alice.get(
+        "/items/mes",
+        params={"skip": 0, "limit": 1},
+    )
+    second_page = client_alice.get(
+        "/items/mes",
+        params={"skip": 1, "limit": 1, "owner_id": bob.id},
+    )
+
+    assert first_page.status_code == 200
+    assert second_page.status_code == 200
+    assert [item["id"] for item in first_page.json()] == [second.id]
+    assert [item["id"] for item in second_page.json()] == [first.id]
+    assert second_page.json()[0]["disponible"] is False
+
+
+@pytest.mark.parametrize(
+    "params",
+    [{"skip": -1}, {"limit": 0}, {"limit": 101}],
+)
+def test_ac_04_3_mes_objets_valide_les_limites_de_pagination(
+    client_alice: TestClient,
+    params: dict[str, int],
+) -> None:
+    response = client_alice.get("/items/mes", params=params)
+
+    assert response.status_code == 422

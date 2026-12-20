@@ -1,5 +1,5 @@
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session, selectinload
 from app.models.item import Item
 
@@ -7,6 +7,47 @@ from app.models.item import Item
 class ItemRepository:
     def __init__(self, db: Session) -> None:
         self.db = db
+
+    def count_for_owner(self, owner_id: int) -> int:
+        stmt = select(func.count(Item.id)).where(Item.owner_id == owner_id)
+        return int(self.db.scalar(stmt) or 0)
+
+    def count_by_owner(self, owner_id: int) -> int:
+        return self.count_for_owner(owner_id)
+
+    def count_items_for_owner(self, owner_id: int) -> int:
+        return self.count_for_owner(owner_id)
+
+    def list_for_owner(
+        self,
+        owner_id: int,
+        skip: int = 0,
+        limit: int = 20,
+    ) -> list[Item]:
+        stmt = (
+            select(Item)
+            .where(Item.owner_id == owner_id)
+            .order_by(Item.created_at.desc(), Item.id.desc())
+            .offset(skip)
+            .limit(limit)
+        )
+        return list(self.db.scalars(stmt).all())
+
+    def list_by_owner(
+        self,
+        owner_id: int,
+        skip: int = 0,
+        limit: int = 20,
+    ) -> list[Item]:
+        return self.list_for_owner(owner_id, skip=skip, limit=limit)
+
+    def list_items_for_owner(
+        self,
+        owner_id: int,
+        skip: int = 0,
+        limit: int = 20,
+    ) -> list[Item]:
+        return self.list_for_owner(owner_id, skip=skip, limit=limit)
 
     def get_by_id(self, item_id: int) -> Item | None:
         return self.db.get(Item, item_id)

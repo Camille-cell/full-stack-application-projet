@@ -146,7 +146,7 @@ En tant qu’utilisateur, je veux être informé lorsqu’une récupération éc
 
 ```text
 AC-05.1  Given une erreur lors de la récupération des statistiques ou des objets
-         When  le tableau de bord traite cette erreur
+         When  le tableau de bord traite cette erreurcinq
          Then  l'erreur est présentée selon le comportement global existant
                et les données manquantes ne sont pas remplacées par des zéros
 

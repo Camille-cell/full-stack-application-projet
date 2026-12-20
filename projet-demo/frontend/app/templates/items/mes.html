@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+
+{% block title %}Mes objets — GearShare{% endblock %}
+
+{% block content %}
+<h1>Mes objets</h1>
+
+{% if items %}
+  <table>
+    <thead>
+      <tr><th>Objet</th><th>Disponibilité</th></tr>
+    </thead>
+    <tbody>
+      {% for item in items %}
+        <tr>
+          <td><a href="/items/{{ item.id }}">{{ item.titre }}</a></td>
+          <td>{{ "Disponible" if item.disponible else "Indisponible" }}</td>
+        </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+{% elif page_out_of_range %}
+  <p>Cette page ne contient aucun objet.</p>
+  <p><a href="{{ first_page_url }}">Retour à la première page</a></p>
+{% else %}
+  <p>Vous ne possédez aucun objet pour le moment.</p>
+{% endif %}
+
+{% if has_previous or has_next %}
+  <nav aria-label="Pagination">
+    {% if has_previous %}
+      <a href="{{ previous_url }}">Précédente</a>
+    {% endif %}
+    {% if has_next %}
+      <a href="{{ next_url }}">Suivante</a>
+    {% endif %}
+  </nav>
+{% endif %}
+{% endblock %}
