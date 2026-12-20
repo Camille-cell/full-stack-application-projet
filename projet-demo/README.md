@@ -226,6 +226,28 @@ La méthode la plus efficace a été de :
 
 ## 7. Lancer le projet
 
+### Démarrage rapide
+
+```bash
+git clone <url-du-depot>
+cd <dossier-du-depot>/projet-demo
+cp .env.example .env
+docker compose up
+```
+
+Le fichier `.env.example` fonctionne tel quel (base de données, clé JWT de démonstration). Au premier démarrage, le service `migrate` applique toutes les migrations Alembic puis crée des données de démonstration (script `backend/app/seed.py`, désactivable avec `SEED_DEMO_DATA=false`).
+
+Une fois les conteneurs démarrés, ouvre http://localhost:8080 et connecte-toi avec l'un de ces comptes (même mot de passe pour tous : `GearShare-Demo-2026`) :
+
+| Email | Nom |
+|---|---|
+| alice@gearshare.dev | Alice |
+| bob@gearshare.dev | Bob |
+| camille@gearshare.dev | Camille |
+
+L'API est disponible sur http://localhost:8000 (documentation interactive sur `/docs`). La clé JWT de `.env.example` est réservée au développement local : pour un vrai déploiement, génère-en une avec `openssl rand -hex 32`.
+
+
 Le projet utilise Docker Compose pour démarrer les différents services.
 
 Le service `migrate` attend que PostgreSQL soit prêt, puis exécute `alembic upgrade head`. Le backend ne démarre qu'après la réussite des migrations. La migration `9e53fc550202` supprime la clé étrangère historique sur `avis.preteur_id` uniquement si elle existe : les bases récentes ne la créent plus, mais certaines bases plus anciennes peuvent encore la contenir.
