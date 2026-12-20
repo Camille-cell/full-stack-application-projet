@@ -1,7 +1,9 @@
 from datetime import date, datetime
 
 from fastapi.testclient import TestClient
+from sqlalchemy import func, inspect, select
 from sqlalchemy.orm import Session
+from sqlalchemy.orm.attributes import NO_VALUE
 
 from app.models.item import Item
 from app.models.reservation import Reservation
@@ -107,7 +109,9 @@ def test_ac_01_3_owner_counts_reservations_separately(
     create_reservation(db, owned, bob, "active")
     create_reservation(db, owned, bob, "terminee")
     create_reservation(db, owned, alice, "active")
+    create_reservation(db, owned, bob, "annulee")
     create_reservation(db, other, bob, "active")
+    create_reservation(db, other, bob, "terminee")
 
     counts = ReservationRepository(db).count_statuses_for_owner(alice.id)
 
@@ -159,6 +163,22 @@ def test_ac_02_2_owner_list_is_paginated_and_stable(
     assert [item.id for item in page_two] == [first.id]
 
 
+def test_ac_02_2_owner_list_eagerly_loads_owner_for_serialization(
+    db: Session,
+    alice: User,
+) -> None:
+    create_item(db, alice, "Premier")
+    create_item(db, alice, "Second")
+
+    items = ItemRepository(db).list_for_owner(alice.id)
+
+    assert len(items) == 2
+    assert all(
+        inspect(item).attrs.owner.loaded_value is not NO_VALUE
+        for item in items
+    )
+
+
 def test_ac_01_8_deleted_owner_reservations_are_absent(
     db: Session,
     alice: User,
@@ -172,6 +192,43 @@ def test_ac_01_8_deleted_owner_reservations_are_absent(
 
     counts = ReservationRepository(db).count_statuses_for_owner(alice.id)
     assert counts == {"active": 0, "terminee": 0}
+
+
+def test_ac_01_8_deleting_user_keeps_remaining_dashboard_consistent(
+    db: Session,
+    alice: User,
+    bob: User,
+    client_bob: TestClient,
+) -> None:
+    alice_item = create_item(db, alice, "Objet d'Alice")
+    bob_item = create_item(db, bob, "Objet de Bob")
+    create_reservation(db, alice_item, bob, "active")
+    create_reservation(db, bob_item, alice, "terminee")
+
+    db.delete(alice)
+    db.flush()
+
+    assert db.get(User, alice.id) is None
+    assert db.scalar(select(func.count(Item.id))) == 1
+    assert db.scalar(select(func.count(Reservation.id))) == 0
+
+    response = client_bob.get("/dashboard")
+
+    assert response.status_code == 200
+    assert response.json() == {
+        "emprunts_actifs": 0,
+        "emprunts_termines": 0,
+        "prets_actifs": 0,
+        "prets_termines": 0,
+        "objets_possedes": 1,
+        "objets": [
+            {
+                "id": bob_item.id,
+                "titre": "Objet de Bob",
+                "disponible": True,
+            }
+        ],
+    }
 
 
 def test_ac_04_1_dashboard_returns_only_personal_data(
