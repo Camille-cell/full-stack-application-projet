@@ -1,5 +1,7 @@
 
-from datetime import date
+from dataclasses import dataclass
+from datetime import date, datetime, timedelta
+from zoneinfo import ZoneInfo
 
 from sqlalchemy.orm import Session
 from sqlalchemy import func
@@ -15,12 +17,80 @@ from app.core.exceptions import (
 )
 
 
+def business_today() -> date:
+    return datetime.now(ZoneInfo("Europe/Paris")).date()
+
+
+@dataclass(frozen=True)
+class ReservationReminder:
+    reservation: Reservation
+    jours_avant_debut: int | None
+    jours_avant_fin: int | None
+    a_cloturer: bool
+    peut_cloturer: bool
+
+
 class ReservationService:
     def __init__(self, db: Session) -> None:
         self.db = db
         self.repository = ReservationRepository(db)
         self.avis_repository = AvisRepository(db)
         self.item_service = ItemService(db)
+
+    def list_reminders(
+        self,
+        user_id: int,
+        reference_date: date | None = None,
+    ) -> list[ReservationReminder]:
+        if reference_date is None:
+            reference_date = business_today()
+
+        reservations = self.repository.list_for_reminders(
+            user_id=user_id,
+            latest_start_date=reference_date + timedelta(days=7),
+        )
+
+        reminders = []
+        for reservation in reservations:
+            days_to_start = (reservation.date_debut - reference_date).days
+            days_to_end = (reservation.date_fin - reference_date).days
+            has_started = reservation.date_debut <= reference_date
+            is_expired = reservation.date_fin < reference_date
+            is_owner = reservation.item.owner_id == user_id
+
+            reminders.append(
+                ReservationReminder(
+                    reservation=reservation,
+                    jours_avant_debut=(
+                        days_to_start if 0 <= days_to_start <= 7 else None
+                    ),
+                    jours_avant_fin=(
+                        days_to_end
+                        if has_started and not is_expired
+                        else None
+                    ),
+                    a_cloturer=is_expired,
+                    peut_cloturer=is_expired and is_owner,
+                )
+            )
+
+        reminders.sort(
+            key=lambda reminder: (
+                not reminder.peut_cloturer,
+                abs(
+                    (
+                        (
+                            reminder.reservation.date_debut
+                            if reminder.reservation.date_debut > reference_date
+                            else reminder.reservation.date_fin
+                        )
+                        - reference_date
+                    ).days
+                ),
+                reminder.reservation.id,
+            )
+        )
+        return reminders
 
     def get(self, reservation_id: int, borrower_id: int) -> Reservation:
         reservation = self.repository.get_by_id(reservation_id)
@@ -136,7 +206,7 @@ class ReservationService:
 
     def cancel(self, reservation_id: int, user_id: int) -> Reservation:
         
-        reservation = self.repository.get_by_id(reservation_id)
+        reservation = self.repository.get_by_id_for_update(reservation_id)
 
         if reservation is None:
             raise RessourceIntrouvable("Réservation introuvable.")
@@ -160,8 +230,13 @@ class ReservationService:
 
         return self.repository.update(reservation)
 
-    def close(self, reservation_id: int, user_id: int) -> Reservation:
-        reservation = self.repository.get_by_id(reservation_id)
+    def close(
+        self,
+        reservation_id: int,
+        user_id: int,
+        reference_date: date | None = None,
+    ) -> Reservation:
+        reservation = self.repository.get_by_id_for_update(reservation_id)
 
         if reservation is None:
             raise RessourceIntrouvable("Réservation introuvable.")
@@ -175,6 +250,14 @@ class ReservationService:
         if reservation.statut != "active":
             raise ConflitReservation(
                 "Seule une réservation active peut être clôturée."
+            )
+
+        if reference_date is None:
+            reference_date = business_today()
+
+        if reservation.date_fin >= reference_date:
+            raise ConflitReservation(
+                "Une réservation ne peut être clôturée qu'après sa date de fin."
             )
 
         reservation.statut = "terminee"

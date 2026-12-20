@@ -8,6 +8,7 @@ from app.schemas.reservation import (
     ReservationBorrowerRead,
     ReservationCreate,
     ReservationRead,
+    ReservationReminderRead,
     ReservationUpdate,
 )
 from app.services.reservation import ReservationService
@@ -72,6 +73,33 @@ def list_reservations(
             avis_depose=avis_depose,
         )
         for reservation, avis_depose in reservations
+    ]
+
+
+@router.get("/rappels", response_model=list[ReservationReminderRead])
+def list_reservation_reminders(
+    current_user: CurrentUser,
+    db: Session = Depends(get_db),
+):
+    reminders = ReservationService(db).list_reminders(user_id=current_user.id)
+    return [
+        ReservationReminderRead(
+            id=reminder.reservation.id,
+            item_id=reminder.reservation.item_id,
+            item_titre=reminder.reservation.item.titre,
+            date_debut=reminder.reservation.date_debut,
+            date_fin=reminder.reservation.date_fin,
+            jours_avant_debut=reminder.jours_avant_debut,
+            jours_avant_fin=reminder.jours_avant_fin,
+            a_cloturer=reminder.a_cloturer,
+            peut_cloturer=reminder.peut_cloturer,
+            emprunteur_nom_affiche=(
+                reminder.reservation.borrower.display_name
+                if reminder.reservation.item.owner_id == current_user.id
+                else None
+            ),
+        )
+        for reminder in reminders
     ]
 
 

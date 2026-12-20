@@ -198,10 +198,8 @@ En cas de retour arrière, retirer les changements applicatifs des étapes livr�
 
 ## 7. Limites de validation
 
-Le frontend ne dispose actuellement pas de suite de tests dédiée. La validation de l'interface est donc prévue sous forme de recette navigateur, en complément des tests backend.
 
-La validation finale devra comprendre l'exécution des tests backend, la recette manuelle et la vérification des critères de la fiche.
+La validation finale devra comprendre l'exécution des tests backend, frontend et la recette manuelle et la vérification des critères de la fiche.
 
 ---
 
-**Statut final :** à passer à `Validé` après relecture et vérification de toutes les étapes.
