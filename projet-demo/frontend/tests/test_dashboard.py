@@ -454,6 +454,57 @@ def test_ac_05_1_erreur_api_ne_devient_pas_des_statistiques_a_zero(
     assert response.status_code == 503
     assert "API indisponible." in response.text
     assert "carte-statistique" not in response.text
+    assert "Vous ne possédez aucun objet pour le moment." not in response.text
+
+
+def test_ac_05_1_erreur_api_objets_personnels_ne_devient_pas_liste_vide(
+    client: TestClient,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def fail_my_items(
+        token: str,
+        limit: int,
+        skip: int,
+    ) -> list[dict[str, Any]]:
+        raise ApiError(503, "Objets indisponibles.")
+
+    monkeypatch.setattr(api_client, "list_my_items", fail_my_items)
+    _connecter(client)
+
+    response = client.get("/mes-objets")
+
+    assert response.status_code == 503
+    assert "Objets indisponibles." in response.text
+    assert "Vous ne possédez aucun objet pour le moment." not in response.text
+
+
+def test_ac_05_1_erreur_api_rappels_ne_masque_pas_une_erreur(
+    client: TestClient,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(
+        api_client,
+        "get_dashboard",
+        lambda token: _dashboard(
+            emprunts_actifs=2,
+            objets_possedes=1,
+            objets=[{"id": 12, "titre": "Vélo", "disponible": True}],
+        ),
+    )
+
+    def fail_reminders(token: str) -> list[dict[str, Any]]:
+        raise ApiError(503, "Rappels indisponibles.")
+
+    monkeypatch.setattr(api_client, "list_reservation_reminders", fail_reminders)
+    _connecter(client)
+
+    response = client.get("/")
+
+    assert response.status_code == 503
+    assert "Rappels indisponibles." in response.text
+    assert "Emprunts actifs" not in response.text
+    assert "Vélo" not in response.text
+    assert "Vous ne possédez aucun objet pour le moment." not in response.text
 
 
 def test_ac_05_2_erreur_401_redirige_et_supprime_le_cookie(
