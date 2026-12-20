@@ -26,6 +26,7 @@ class ItemRepository:
     ) -> list[Item]:
         stmt = (
             select(Item)
+            .options(selectinload(Item.owner))
             .where(Item.owner_id == owner_id)
             .order_by(Item.created_at.desc(), Item.id.desc())
             .offset(skip)
