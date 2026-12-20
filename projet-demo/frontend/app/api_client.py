@@ -140,6 +140,22 @@ class ApiClient:
     def get_current_user(self, token: str) -> dict[str, Any]:
         return self._send("GET", "/auth/me", token=token)
 
+    def get_dashboard(self, token: str) -> dict[str, Any]:
+        return self._send("GET", "/dashboard", token=token)
+
+    def list_my_items(
+        self,
+        token: str,
+        limit: int = 20,
+        skip: int = 0,
+    ) -> list[dict[str, Any]]:
+        return self._send(
+            "GET",
+            "/items/mes",
+            token=token,
+            params={"limit": limit, "skip": skip},
+        )
+
     def list_active_item_reservations(
         self,
         token: str,

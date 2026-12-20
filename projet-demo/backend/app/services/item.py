@@ -1,4 +1,6 @@
 
+from __future__ import annotations
+
 from sqlalchemy.orm import Session
 
 from app.models.item import Item
@@ -40,6 +42,18 @@ class ItemService:
             limit=limit,
             search=normalized_search,
             disponible=disponible,
+        )
+
+    def list_for_owner(
+        self,
+        owner_id: int,
+        skip: int = 0,
+        limit: int = 20,
+    ) -> list[Item]:
+        return self.repository.list_for_owner(
+            owner_id=owner_id,
+            skip=skip,
+            limit=limit,
         )
 
     def create(self, item: Item) -> Item:

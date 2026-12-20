@@ -1,6 +1,6 @@
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
-from app.routers import auth, avis, items, reservations
+from app.routers import auth, avis, dashboard, items, reservations
 from app.models import Item, User, Reservation
 from app.core.exceptions import (
     DomainError,
@@ -13,6 +13,7 @@ from app.core.exceptions import (
 
 app = FastAPI(title="GearShare API", version="0.1.0")
 app.include_router(items.router)
+app.include_router(dashboard.router)
 app.include_router(reservations.router)
 app.include_router(avis.router)
 app.include_router(auth.router)

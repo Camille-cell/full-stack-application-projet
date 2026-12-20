@@ -247,3 +247,125 @@ def test_cloture_fiche_objet_refuse_jeton_csrf_absent_ou_invalide(
 
     assert response.status_code == 403
     assert appels == []
+
+
+def test_ac_02_2_page_mes_objets_affiche_tous_les_objets_et_disponibilite(
+    client: TestClient,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    items = [
+        {"id": 12, "titre": "Vélo", "disponible": True},
+        {"id": 13, "titre": "Perceuse", "disponible": False},
+    ]
+    monkeypatch.setattr(
+        items_router.api_client,
+        "list_my_items",
+        lambda **kwargs: items,
+    )
+    client.cookies.set("access_token", "jeton-de-test")
+
+    response = client.get("/mes-objets")
+
+    assert response.status_code == 200
+    assert "Vélo" in response.text
+    assert "Perceuse" in response.text
+    assert "Disponible" in response.text
+    assert "Indisponible" in response.text
+    assert 'href="/items/12"' in response.text
+    assert 'href="/items/13"' in response.text
+
+
+def test_ac_04_1_page_mes_objets_transmet_jeton_sans_identifiant(
+    client: TestClient,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    appels: list[tuple[str, int, int]] = []
+
+    def list_my_items(token: str, limit: int, skip: int) -> list[dict]:
+        appels.append((token, limit, skip))
+        return []
+
+    monkeypatch.setattr(
+        items_router.api_client,
+        "list_my_items",
+        list_my_items,
+    )
+    client.cookies.set("access_token", "jeton-prive")
+
+    response = client.get("/mes-objets")
+
+    assert response.status_code == 200
+    assert appels == [("jeton-prive", 21, 0)]
+
+
+def test_ac_04_2_page_mes_objets_redirige_visiteur_vers_connexion(
+    client: TestClient,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    appels: list[str] = []
+    monkeypatch.setattr(
+        items_router.api_client,
+        "list_my_items",
+        lambda **kwargs: appels.append("appel"),
+    )
+
+    response = client.get("/mes-objets", follow_redirects=False)
+
+    assert response.status_code == 303
+    assert response.headers["location"] == "/connexion?suivant=/mes-objets"
+    assert appels == []
+
+
+def test_page_mes_objets_pagine_sans_omettre_les_objets(
+    client: TestClient,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    appels: list[tuple[int, int]] = []
+
+    def list_my_items(token: str, limit: int, skip: int) -> list[dict]:
+        appels.append((limit, skip))
+        return [
+            {
+                "id": item_id,
+                "titre": f"Objet {item_id}",
+                "disponible": item_id % 2 == 0,
+            }
+            for item_id in range(skip + 1, min(skip + limit, 21) + 1)
+        ]
+
+    monkeypatch.setattr(
+        items_router.api_client,
+        "list_my_items",
+        list_my_items,
+    )
+    client.cookies.set("access_token", "jeton-de-test")
+
+    first_page = client.get("/mes-objets")
+    second_page = client.get("/mes-objets?page=2")
+
+    assert first_page.status_code == 200
+    assert "Objet 1" in first_page.text
+    assert "Objet 20" in first_page.text
+    assert "Objet 21" not in first_page.text
+    assert 'href="/mes-objets?page=2"' in first_page.text
+    assert second_page.status_code == 200
+    assert "Objet 21" in second_page.text
+    assert "Précédente" in second_page.text
+    assert appels == [(21, 0), (21, 20)]
+
+
+def test_page_mes_objets_affiche_un_message_si_liste_vide(
+    client: TestClient,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(
+        items_router.api_client,
+        "list_my_items",
+        lambda **kwargs: [],
+    )
+    client.cookies.set("access_token", "jeton-de-test")
+
+    response = client.get("/mes-objets")
+
+    assert response.status_code == 200
+    assert "Vous ne possédez aucun objet pour le moment." in response.text

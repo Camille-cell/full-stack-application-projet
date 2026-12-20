@@ -1,7 +1,7 @@
 
 from datetime import date
 
-from sqlalchemy import or_, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session, joinedload
 
 from app.models.item import Item
@@ -11,6 +11,61 @@ from app.models.reservation import Reservation
 class ReservationRepository:
     def __init__(self, db: Session) -> None:
         self.db = db
+
+    def count_statuses_for_borrower(self, borrower_id: int) -> dict[str, int]:
+        stmt = (
+            select(Reservation.statut, func.count(Reservation.id))
+            .where(
+                Reservation.borrower_id == borrower_id,
+                Reservation.statut.in_(("active", "terminee")),
+            )
+            .group_by(Reservation.statut)
+        )
+
+        counts = {"active": 0, "terminee": 0}
+        for statut, count in self.db.execute(stmt).all():
+            counts[statut] = count
+        return counts
+
+    def count_statuses_for_owner(self, owner_id: int) -> dict[str, int]:
+        stmt = (
+            select(Reservation.statut, func.count(Reservation.id))
+            .join(Item, Reservation.item_id == Item.id)
+            .where(
+                Item.owner_id == owner_id,
+                Reservation.statut.in_(("active", "terminee")),
+            )
+            .group_by(Reservation.statut)
+        )
+
+        counts = {"active": 0, "terminee": 0}
+        for statut, count in self.db.execute(stmt).all():
+            counts[statut] = count
+        return counts
+
+    def count_by_status_for_borrower(self, borrower_id: int) -> dict[str, int]:
+        return self.count_statuses_for_borrower(borrower_id)
+
+    def count_by_status_for_owner(self, owner_id: int) -> dict[str, int]:
+        return self.count_statuses_for_owner(owner_id)
+
+    def count_for_borrower_by_status(self, borrower_id: int) -> dict[str, int]:
+        return self.count_statuses_for_borrower(borrower_id)
+
+    def count_for_owner_by_status(self, owner_id: int) -> dict[str, int]:
+        return self.count_statuses_for_owner(owner_id)
+
+    def count_reservations_by_status_for_borrower(
+        self,
+        borrower_id: int,
+    ) -> dict[str, int]:
+        return self.count_statuses_for_borrower(borrower_id)
+
+    def count_reservations_by_status_for_owner(
+        self,
+        owner_id: int,
+    ) -> dict[str, int]:
+        return self.count_statuses_for_owner(owner_id)
 
     def get_by_id(self, reservation_id: int) -> Reservation | None:
         return self.db.get(Reservation, reservation_id)

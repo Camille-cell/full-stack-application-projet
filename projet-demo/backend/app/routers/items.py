@@ -37,6 +37,20 @@ def list_items(
     )
 
 
+@router.get("/mes", response_model=list[ItemRead])
+def list_my_items(
+    current_user: CurrentUser,
+    db: DbSession,
+    skip: int = Query(default=0, ge=0),
+    limit: int = Query(default=20, ge=1, le=100),
+):
+    return ItemService(db).list_for_owner(
+        owner_id=current_user.id,
+        skip=skip,
+        limit=limit,
+    )
+
+
 @router.get("/{item_id}", response_model=ItemRead)
 def get_item(
     item_id: int = Path(ge=1),

@@ -1,5 +1,7 @@
 # app/main.py
+from typing import Any
 from urllib.parse import urlencode
+
 from fastapi import FastAPI, Request
 from fastapi.responses import HTMLResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
@@ -16,17 +18,41 @@ app.include_router(items.router)
 app.include_router(reservations.router)
 app.include_router(auth.router)
 
+
+def _activity_chart(dashboard: dict[str, Any]) -> list[dict[str, Any]]:
+    activities = [
+        ("Emprunts actifs", dashboard["emprunts_actifs"], "emprunt-actif"),
+        ("Emprunts terminés", dashboard["emprunts_termines"], "emprunt-termine"),
+        ("Prêts actifs", dashboard["prets_actifs"], "pret-actif"),
+        ("Prêts terminés", dashboard["prets_termines"], "pret-termine"),
+    ]
+    max_count = max((value for _, value, _ in activities), default=0)
+
+    return [
+        {
+            "label": label,
+            "value": value,
+            "width_percent": round(value * 100 / max_count, 1) if max_count else 0,
+            "kind": kind,
+        }
+        for label, value, kind in activities
+    ]
+
+
 @app.get("/", include_in_schema=False)
 def home(request: Request) -> Response:
     token = request.cookies.get(COOKIE_JETON)
     if not token:
         return RedirectResponse(url="/items", status_code=307)
 
+    dashboard = api_client.get_dashboard(token)
     reminders = api_client.list_reservation_reminders(token)
     return templates.TemplateResponse(
         request,
         "dashboard.html",
         {
+            "dashboard": dashboard,
+            "activity_chart": _activity_chart(dashboard),
             "rappels": reminders,
             "csrf_token": csrf_token_for(token),
         },
